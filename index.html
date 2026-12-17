@@ -89,19 +89,26 @@ const DESC={'경험치부적':'가지고만 있어도 몬스터 경험치가 '+C
 const acSum=i=>{let n=0;for(const k in P.ac||{}){const x=I[P.ac[k]];if(x&&(i===5||i===6))n+=x[i]}return n};
 let tb={a:0,d:0,t:0};const nm=id=>I[id]?I[id][0]:id,atk=()=>P.atk+tb.a+(P.eq.w&&I[P.eq.w]?I[P.eq.w][4]:0)+acSum(5),dfn=()=>P.def+tb.d+(P.eq.r&&I[P.eq.r]?I[P.eq.r][4]:0)+acSum(6);
 /* 멀티 기능은 모두 이 더미 모듈 뒤에 막아둠. 나중에 서버를 붙일 때 이 객체만 교체 */
-const MULTI={on:false,server:'크로노스 (로컬)',guild:'없음',rank:[['더미 모험가 A',120],['더미 모험가 B',87],['더미 모험가 C',45]],party:[],mail:[],trade:null};
+const MP={chat:[],mail:[],rank:[],msg:'',last:0,rt:0},esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const MULTI={on:false,server:'크로노스 (로컬)',guild:'없음',rank:[],party:[],mail:[],trade:null};
 
 
 /* ---------- Firebase (무료 Spark 플랜: Auth + Firestore). FB_CONFIG 를 채우면 자동으로 켜집니다 ---------- */
 const FB_CONFIG={apiKey:"AIzaSyA0j3RCvb_zdb512KLFN6HInMvaHmAGICk",authDomain:"chronosrpg-90129.firebaseapp.com",projectId:"chronosrpg-90129",storageBucket:"chronosrpg-90129.firebasestorage.app",messagingSenderId:"353408805207",appId:"1:353408805207:web:f2287a7231df8aeee43612"}; /* Firebase 콘솔 > 프로젝트 설정 > 내 앱(웹) > SDK 설정의 config 객체를 그대로 붙여넣기 */
 async function initFirebase(){if(!FB_CONFIG)return;try{
  const B='https://www.gstatic.com/firebasejs/10.12.2/';
- const[{initializeApp},{getAuth,signInAnonymously,onAuthStateChanged},{getFirestore,doc,getDoc,setDoc,runTransaction}]=await Promise.all([import(B+'firebase-app.js'),import(B+'firebase-auth.js'),import(B+'firebase-firestore.js')]);
+ const[{initializeApp},{getAuth,signInAnonymously,onAuthStateChanged},{getFirestore,doc,getDoc,setDoc,runTransaction,collection,query,orderBy,limit,getDocs,addDoc,onSnapshot,deleteDoc,where}]=await Promise.all([import(B+'firebase-app.js'),import(B+'firebase-auth.js'),import(B+'firebase-firestore.js')]);
  const au=getAuth(initializeApp(FB_CONFIG)),db=getFirestore();
  const uid=await new Promise(r=>{onAuthStateChanged(au,u=>u&&r(u.uid));signInAnonymously(au).catch(()=>r(null))});if(!uid)return;
  STORE.remote={uid,
-  push:o=>setDoc(doc(db,'players',uid),{json:JSON.stringify(o),t:o.t||0,nick:o.nick||''}),
+  push:o=>{if(o.nick)setDoc(doc(db,'ranks',uid),{nick:o.nick,lv:Number(o.lv)||1,job:o.job||'',t:Date.now()}).catch(()=>{});return setDoc(doc(db,'players',uid),{json:JSON.stringify(o),t:o.t||0,nick:o.nick||''})},
+   rank:async()=>(await getDocs(query(collection(db,'ranks'),orderBy('lv','desc'),limit(20)))).docs.map(d=>d.data()),
+   chatSend:t=>addDoc(collection(db,'chat'),{uid,nick:P.nick,text:t,t:Date.now()}),
+   mailSend:async(n,t)=>{const s=await getDoc(doc(db,'nicks',norm(n)));if(!s.exists())throw new Error('nouser');return addDoc(collection(db,'mail'),{to:s.data().uid,fromUid:uid,from:P.nick,text:t,t:Date.now()})},
+   mailDel:id=>deleteDoc(doc(db,'mail',id)),
   claim:n=>runTransaction(db,async tx=>{const r=doc(db,'nicks',norm(n)),s=await tx.get(r);if(s.exists()&&s.data().uid!==uid)throw new Error('taken');tx.set(r,{uid})})};
+ onSnapshot(query(collection(db,'chat'),orderBy('t','desc'),limit(30)),s=>{MP.chat=s.docs.map(d=>d.data()).reverse();mpRender()},()=>{});
+ onSnapshot(query(collection(db,'mail'),where('to','==',uid),limit(30)),s=>{MP.mail=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>b.t-a.t);mpRender()},()=>{});
  const s=await getDoc(doc(db,'players',uid));
  if(s.exists()){const r=JSON.parse(s.data().json);if((r.t||0)>(P.t||0)){P=Object.assign(def(),r);sbar();say('☁️ 서버 저장 데이터를 불러왔습니다.')}}
  else if(P.nick)STORE.push(P);
@@ -508,6 +515,11 @@ function toggle(t){if(!P.nick)return;if(menuOpen&&(!t||t===tab)){menuOpen=false;
 function openShop(){if(Math.hypot(pl.x,pl.z+6)<12)toggle('shop')}
 $('#mbtn').onclick=()=>toggle('st');$('#shopBtn').onclick=openShop;
 const row=(a,b)=>'<div class="row"><span>'+a+'</span><span>'+b+'</span></div>';
+const mpRankH=()=>MP.rank.length?MP.rank.map((r,k)=>row((k+1)+'위 '+esc(r.nick),'Lv.'+F(r.lv))).join(''):'<p>아직 기록이 없습니다.</p>';
+const mpChatH=()=>MP.chat.length?MP.chat.map(c=>'<div><b>'+esc(c.nick)+'</b> '+esc(c.text)+'</div>').join(''):'<p>아직 대화가 없습니다.</p>';
+const mpMailH=()=>MP.mail.length?MP.mail.map(m=>'<div class="row"><span><b>'+esc(m.from)+'</b><br>'+esc(m.text)+'</span><button data-a="maildel" data-i="'+esc(m.id)+'">삭제</button></div>').join(''):'<p>우편이 없습니다.</p>';
+function mpRender(){if(!menuOpen||tab!=='mp')return;const s=(i,h)=>{const e=$('#'+i);if(e)e.innerHTML=h};s('mprk',mpRankH());s('mpch',mpChatH());s('mpml',mpMailH());s('mpmsg',esc(MP.msg))}
+async function mpLoadRank(){if(!STORE.remote||Date.now()-MP.rt<15000)return;MP.rt=Date.now();try{MP.rank=await STORE.remote.rank();mpRender()}catch(e){}}
 function show(){
  $('#tabs').innerHTML=TABS.filter(t=>t[0]!=='adm'||isCreator()).map(t=>'<button data-t="'+t[0]+'" class="'+(t[0]===tab?'on':'')+'">'+t[1]+'</button>').join('')+'<button data-t="">닫기</button>';
  let h='';
@@ -524,7 +536,7 @@ function show(){
  else if(tab==='map'){h='<h3>지도</h3><p>발견한 지역으로 바로 이동할 수 있습니다.</p>'+Z.filter(z=>!z.boss).map(z=>'<div class="row"><span>'+z.name+'<br><small>Lv.'+z.lv+'</small></span>'+(P.vis.includes(z.id)?'<button data-a="go" data-i="'+z.id+'">이동</button>':'<span>🔒</span>')+'</div>').join('')}
  else if(tab==='q'){const q=Q[P.q];h='<h3>퀘스트</h3>'+(q?row(q[0],P.qk+' / '+q[2])+'<p>'+q[1]+'</p><p>보상 EXP '+F(q[3])+', '+F(q[4])+'G</p>':'<p>모든 퀘스트를 완료했습니다.</p>')}
  else if(tab==='cfg'){h='<h3>시점</h3><button data-a="view" data-i="1" class="'+(P.cfg.view===1?'on':'')+'">1인칭</button> <button data-a="view" data-i="3" class="'+(P.cfg.view===3?'on':'')+'">3인칭</button><h3 style="margin-top:14px">시점 감도</h3><input type="range" min="0.4" max="2.5" step="0.1" value="'+P.cfg.sens+'" data-a="sens" style="width:100%"><h3 style="margin-top:14px">저장</h3><p>진행 상황은 이 브라우저에 10초마다 자동 저장됩니다.</p><button data-a="reset">'+(resetArm?'정말 삭제하려면 한 번 더 누르세요':'저장 데이터 삭제')+'</button><p><small>Original Project: Chronos RPG<br>Original Author: Kai</small></p>'}
- else if(tab==='mp'){h='<h3>멀티 기능 (잠김)</h3><p>싱글 플레이 중에는 서버, 길드, 파티, 거래, 우편, 랭킹을 쓸 수 없습니다. 아래는 더미 데이터입니다.</p>'+row('서버',MULTI.server)+row('길드',MULTI.guild)+row('파티','없음')+row('우편함','0통')+'<h3 style="margin-top:10px">랭킹 (더미)</h3>'+MULTI.rank.map((r,i)=>row((i+1)+'위 '+r[0],'Lv.'+r[1])).join('')}
+ else if(tab==='mp'){if(!STORE.remote)h='<h3>멀티</h3><p>서버에 연결되어 있지 않습니다. 서버가 연결되면 랭킹·채팅·우편을 쓸 수 있어요.</p>';else{mpLoadRank();h='<h3>🏆 랭킹</h3><div id="mprk">'+mpRankH()+'</div><p><button data-a="mprf">새로고침</button></p><h3>💬 전체 채팅</h3><div id="mpch">'+mpChatH()+'</div><input id="mpt" maxlength="100" placeholder="메시지" style="width:100%;font:inherit"><p><button data-a="mpsend">보내기</button></p><h3>📬 우편함</h3><div id="mpml">'+mpMailH()+'</div><input id="mpn" placeholder="받는 사람 닉네임" style="width:100%;margin:3px 0;font:inherit"><input id="mpm" maxlength="200" placeholder="내용" style="width:100%;font:inherit"><p><button data-a="mailsend">우편 보내기</button></p><p id="mpmsg">'+esc(MP.msg)+'</p>'}}
   if(tab==='adm')h=admHtml();
   if(tab==='npc')h=npcHtml();
   if(tab==='ttl')h='<h3>칭호</h3>'+Object.keys(TT).map(k=>row(TT[k][0]+'<br><small>'+TT[k][1]+'</small>',P.titles.includes(k)?'<button data-a="title" data-i="'+k+'" class="'+(P.title===k?'on':'')+'">'+(P.title===k?'착용 중':'착용')+'</button>':'🔒')).join('');
@@ -549,6 +561,10 @@ $('#menu').onclick=e=>{if(e.target.id==='menu'){toggle();return}
  else if(a==='seq'){if(P.sk.length<4&&!P.sk.includes(id))P.sk.push(id)}else if(a==='sun'){P.sk=P.sk.filter(x=>x!==id)}
  else if(a==='view'){P.cfg.view=+id}
  else if(a==='reset'){if(resetArm){STORE.local.del();P=def();pl.x=0;pl.z=8;resetArm=false;askName();say('저장 데이터를 삭제했습니다.')}else resetArm=true}
+  else if(a==='mprf'){MP.rt=0;mpLoadRank()}
+  else if(a==='mpsend'){const v=($('#mpt')||{}).value?.trim();if(v&&STORE.remote){if(Date.now()-MP.last<2000)MP.msg='너무 빨리 보내고 있어요.';else{MP.last=Date.now();MP.msg='';STORE.remote.chatSend(v.slice(0,100)).catch(()=>{MP.msg='전송 실패';mpRender()})}}}
+  else if(a==='mailsend'){const n=($('#mpn')||{}).value?.trim(),v=($('#mpm')||{}).value?.trim();if(n&&v&&STORE.remote){MP.msg='보내는 중...';STORE.remote.mailSend(n,v.slice(0,200)).then(()=>{MP.msg='우편을 보냈습니다.';mpRender()}).catch(e=>{MP.msg=e.message==='nouser'?'그런 닉네임이 없습니다.':'전송 실패';mpRender()})}else MP.msg='받는 사람과 내용을 입력하세요.'}
+  else if(a==='maildel'&&STORE.remote)STORE.remote.mailDel(id).catch(()=>{});
   else if(a==='adm')admAct(id);
   else if(a==='npc')npcAct(id);
   else if(a==='title')P.title=id;
