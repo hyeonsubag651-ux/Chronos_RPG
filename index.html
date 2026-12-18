@@ -34,7 +34,7 @@ button:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
 #skills{position:fixed;right:12px;bottom:calc(128px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:4px;align-items:flex-end}
 #skills button{padding:5px 9px;font-size:12px;opacity:.9}
 body.touch #stick,body.touch #atkBtn{display:flex}
-#menu{position:fixed;inset:0;display:none;background:rgba(0,0,0,.5);align-items:center;justify-content:center;padding:calc(10px + env(safe-area-inset-top,0px)) 10px calc(10px + env(safe-area-inset-bottom,0px))}
+#menu{z-index:20;position:fixed;inset:0;display:none;background:rgba(0,0,0,.5);align-items:center;justify-content:center;padding:calc(10px + env(safe-area-inset-top,0px)) 10px calc(10px + env(safe-area-inset-bottom,0px))}
 #menu.open{display:flex}
 #box{background:var(--panel);color:var(--ink);width:min(520px,100%);max-height:100%;display:flex;flex-direction:column;border-radius:12px;border:1px solid var(--line)}
 #tabs{display:flex;gap:4px;padding:8px;overflow-x:auto;border-bottom:1px solid var(--line)}
@@ -45,7 +45,7 @@ body.touch #stick,body.touch #atkBtn{display:flex}
 .row small{opacity:.7}
 #help{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);background:rgba(0,0,0,.65);padding:14px 18px;border-radius:12px;font-size:14px;line-height:1.7;text-align:center;pointer-events:none;transition:opacity 1s}
 #flash{position:fixed;inset:0;pointer-events:none;box-shadow:inset 0 0 90px rgba(217,83,79,.9);opacity:0;transition:opacity .25s}
-#chat{position:fixed;left:10px;top:calc(150px + env(safe-area-inset-top,0px));width:min(300px,62vw);font-size:12px;line-height:1.4;text-shadow:0 1px 2px #000;z-index:5}
+#chat{position:fixed;left:10px;top:calc(150px + env(safe-area-inset-top,0px));width:min(300px,62vw);font-size:12px;line-height:1.4;text-shadow:0 1px 2px #000;z-index:1}
 #chH{display:flex;justify-content:space-between;align-items:center;padding:2px 6px;background:rgba(0,0,0,.45);border-radius:8px 8px 0 0;font-weight:700}
 #chH button{padding:0 8px;font-size:13px;line-height:18px;background:transparent;color:#efe6d2;border:0}
 #chM{height:130px;overflow-y:auto;padding:4px 6px;background:rgba(0,0,0,.28);user-select:text;-webkit-user-select:text;touch-action:pan-y;word-break:break-all}
@@ -979,7 +979,7 @@ async function cdAdmin(a){const A=EX.api;if(!isCreator())return;if(!A){CD.msg='�
   const key=code.toUpperCase(),ref=A.doc(A.db,'codes',key),ex=await A.getDoc(ref);
   if(a==='n_cx'){if(!ex.exists())CD.msg='❌ 존재하지 않는 코드예요: '+code;else{await A.deleteDoc(ref);CD.msg='🗑️ 코드를 삭제했어요: '+ex.data().code}}
   else{if(ex.exists()){CD.msg='❌ 이미 있는 코드예요: '+ex.data().code+' (먼저 삭제 후 다시 추가)';return cdRe()}
-   if(!rw){CD.msg='❌ 보상 칸이 비어 있어요. 코드 이름 칸 아래의 보상 칸에 입력해주세요.';return cdRe()}const p=cdParse(code,rw);if(p.err){CD.msg=p.err;return cdRe()}await A.setDoc(ref,p.e);
+   if(!rw){CD.msg='❌ 보상 칸이 비어 있어요. 코드 이름 칸 아래의 보상 칸에 입력해주세요.';return cdRe()}const p=cdParse(code,rw);if(p.err){CD.msg=p.err+' (읽은 보상: "'+rw+'")';return cdRe()}CD.msg='⏳ 저장 중...';await A.setDoc(ref,p.e);
    CD.msg='✅ 코드가 추가되었어요! 🔑 '+code+' · '+cdParts(p.e).join(' / ')+' · '+(p.e.maxUses>0?'선착순 '+p.e.maxUses+'명':'인원 제한 없음')+' · '+(p.e.expiresAt>0?cdDate(p.e.expiresAt)+'까지':'기간 제한 없음')}}}
  catch(x){CD.msg='❌ 실패했습니다. ('+(x&&x.code||'오류')+') Firestore 규칙에서 codes 컬렉션 접근을 허용했는지 확인해주세요.'}cdRe()}
 function cdHtml(){let h='<h3>🎟️ 코드 입력</h3><p><small>받은 코드를 입력하면 보상을 받아요. (서버 연결 필요, 코드당 1회)</small></p>'+inp('cdc','코드 (예: NEWBIE)')+'<button data-a="n_cr">코드 입력</button>';
