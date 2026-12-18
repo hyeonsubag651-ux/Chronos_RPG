@@ -45,6 +45,16 @@ body.touch #stick,body.touch #atkBtn{display:flex}
 .row small{opacity:.7}
 #help{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);background:rgba(0,0,0,.65);padding:14px 18px;border-radius:12px;font-size:14px;line-height:1.7;text-align:center;pointer-events:none;transition:opacity 1s}
 #flash{position:fixed;inset:0;pointer-events:none;box-shadow:inset 0 0 90px rgba(217,83,79,.9);opacity:0;transition:opacity .25s}
+#chat{position:fixed;left:10px;top:calc(150px + env(safe-area-inset-top,0px));width:min(300px,62vw);font-size:12px;line-height:1.4;text-shadow:0 1px 2px #000;z-index:5}
+#chH{display:flex;justify-content:space-between;align-items:center;padding:2px 6px;background:rgba(0,0,0,.45);border-radius:8px 8px 0 0;font-weight:700}
+#chH button{padding:0 8px;font-size:13px;line-height:18px;background:transparent;color:#efe6d2;border:0}
+#chM{height:130px;overflow-y:auto;padding:4px 6px;background:rgba(0,0,0,.28);user-select:text;-webkit-user-select:text;touch-action:pan-y;word-break:break-all}
+#chM div{margin-top:1px}#chM b{color:#8fd3ff}#chM .me b{color:#ffd37a}#chM i{opacity:.6;font-style:normal}
+#chI{display:flex;gap:3px;padding:3px;background:rgba(0,0,0,.45);border-radius:0 0 8px 8px}
+#chI input{flex:1;min-width:0;font:inherit;font-size:13px;padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:rgba(255,255,255,.9);color:#1d2a33;user-select:text;-webkit-user-select:text}
+#chI button{padding:3px 9px;font-size:12px}
+#chat.min #chM,#chat.min #chI{display:none}#chat.min #chH{border-radius:8px}
+#chat:not(:hover):not(:focus-within) #chM{background:rgba(0,0,0,.18)}
 </style>
 </head>
 <body>
@@ -54,6 +64,7 @@ body.touch #stick,body.touch #atkBtn{display:flex}
 <button id="mbtn">메뉴</button>
 <div id="tgt"></div>
 <div id="log"></div>
+<div id="chat"><div id="chH"><span id="chN">💬 채팅</span><button id="chT" title="접기/펼치기">−</button></div><div id="chM"></div><div id="chI"><input id="chIn" maxlength="100" placeholder="메시지 입력 (Enter)" autocomplete="off"><button id="chS">전송</button></div></div>
 <button id="shopBtn">상점 열기</button>
 <div id="stick"><div id="knob"></div></div>
 <div id="atkBtn">공격</div>
@@ -108,7 +119,7 @@ async function initFirebase(){if(!FB_CONFIG)return;try{
    mailSend:async(n,t)=>{const s=await getDoc(doc(db,'nicks',norm(n)));if(!s.exists())throw new Error('nouser');return addDoc(collection(db,'mail'),{to:s.data().uid,fromUid:uid,from:P.nick,text:t,t:Date.now()})},
    mailDel:id=>deleteDoc(doc(db,'mail',id)),
   claim:n=>runTransaction(db,async tx=>{const r=doc(db,'nicks',norm(n)),s=await tx.get(r);if(s.exists()&&s.data().uid!==uid)throw new Error('taken');tx.set(r,{uid})})};
- let un=null;STORE.remote.subChat=()=>{if(un)un();MP.chat=[];un=onSnapshot(query(collection(db,'chat',sid(),'m'),orderBy('t','desc'),limit(30)),s=>{MP.chat=s.docs.map(d=>d.data()).reverse();mpRender()},e=>say('채팅 불러오기 실패: '+e.code))};
+ let un=null;STORE.remote.subChat=()=>{if(un)un();MP.chat=[];un=onSnapshot(query(collection(db,'chat',sid(),'m'),orderBy('t','desc'),limit(30)),s=>{MP.chat=s.docs.map(d=>d.data()).reverse();mpRender();chatRender()},e=>say('채팅 불러오기 실패: '+e.code))};
  onSnapshot(query(collection(db,'mail'),where('to','==',uid),limit(30)),s=>{MP.mail=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>b.t-a.t);mpRender()},()=>{});
  const s=await getDoc(doc(db,'players',uid));
  if(s.exists()){const r=JSON.parse(s.data().json);if((r.t||0)>(P.t||0)){P=Object.assign(def(),r);sbar();say('☁️ 서버 저장 데이터를 불러왔습니다.')}}
@@ -987,6 +998,22 @@ const onDot=id=>{const on=!full&&(id===STORE.remote?.uid||others.has(id));return
 const mpRankH=()=>MP.rank.length?MP.rank.map((r,k)=>row((k+1)+'위 '+esc(r.nick)+onDot(r.id),'Lv.'+F(r.lv))).join(''):'<p>아직 기록이 없습니다.</p>';
 const mpChatH=()=>MP.chat.length?MP.chat.map(c=>'<div><b>'+esc(c.nick)+'</b> '+esc(c.text)+'</div>').join(''):'<p>아직 대화가 없습니다.</p>';
 const mpMailH=()=>MP.mail.length?MP.mail.map(m=>'<div class="row"><span><b>'+esc(m.from)+'</b><br>'+esc(m.text)+'</span><button data-a="maildel" data-i="'+esc(m.id)+'">삭제</button></div>').join(''):'<p>우편이 없습니다.</p>';
+/* ---------- 화면 채팅창 ---------- */
+function chatRender(){const m=$('#chM');if(!m)return;const n=$('#chN');if(n)n.textContent='💬 '+(P.sv||'크로노스');
+ const near=m.scrollHeight-m.scrollTop-m.clientHeight<40;
+ m.innerHTML=!STORE.remote?'<div><i>서버에 연결되어 있지 않습니다.</i></div>':MP.chat.length?MP.chat.map(c=>'<div'+(c.nick===P.nick?' class="me"':'')+'><b>'+esc(c.nick)+'</b> '+esc(c.text)+'</div>').join(''):'<div><i>아직 대화가 없습니다.</i></div>';
+ if(near)m.scrollTop=m.scrollHeight}
+function chatSendUI(){const i=$('#chIn'),v=i.value.trim();if(!v)return;
+ if(!STORE.remote){say('서버에 연결되어 있지 않습니다.');return}
+ if(Date.now()-MP.last<2000){say('너무 빨리 보내고 있어요.');return}
+ MP.last=Date.now();i.value='';STORE.remote.chatSend(v.slice(0,100)).catch(e=>{say('전송 실패: '+(e.code||e.message))})}
+(()=>{const c=$('#chat'),i=$('#chIn');
+ ['pointerdown','mousedown','touchstart','touchmove','wheel'].forEach(t=>c.addEventListener(t,e=>e.stopPropagation(),{passive:true}));
+ i.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter'&&!e.isComposing){e.preventDefault();chatSendUI()}else if(e.key==='Escape')i.blur()});
+ $('#chS').onclick=chatSendUI;
+ $('#chT').onclick=()=>{c.classList.toggle('min');$('#chT').textContent=c.classList.contains('min')?'+':'−'};
+ addEventListener('keydown',e=>{if(e.key==='Enter'&&!menuOpen&&!/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName||'')){e.preventDefault();c.classList.remove('min');$('#chT').textContent='−';i.focus()}});
+ chatRender()})();
 function mpRender(){if(!menuOpen||tab!=='mp')return;const s=(i,h)=>{const e=$('#'+i);if(e)e.innerHTML=h};s('mprk',mpRankH());s('mpch',mpChatH());s('mpml',mpMailH());s('mpmsg',esc(MP.msg))}
 async function mpLoadRank(){if(!STORE.remote||Date.now()-MP.rt<15000)return;MP.rt=Date.now();try{MP.rank=await STORE.remote.rank();mpRender()}catch(e){}}
 function swSv(ix){const n=SVL[+ix];if(!n||n===(P.sv||'크로노스'))return;const KEEP=['nick','cfg','svd','sv','titles','title','t','v'],snap={};for(const k in P)if(!KEEP.includes(k))snap[k]=P[k];P.svd=P.svd||{};P.svd[P.sv||'크로노스']=JSON.parse(JSON.stringify(snap));const src=P.svd[n]||def();delete P.svd[n];for(const k in src)if(!KEEP.includes(k))P[k]=src[k];P.sv=n;save();say('🌐 '+n+' 서버로 이동합니다...');setTimeout(()=>location.reload(),700)}
