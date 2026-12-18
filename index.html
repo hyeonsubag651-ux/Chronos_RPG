@@ -601,9 +601,9 @@ async function exAct(a,id){
 /* ---------- PK · 지하 감옥 ---------- */
 const hitAt={},hitPos={},pkLast={},jailed=()=>P.jail===-1||P.jail>Date.now();let safeUntil=0,arr=null;
 const KM=n=>n>=1e8?+(n/1e8).toFixed(1)+'억':n>=1e4?+(n/1e4).toFixed(1)+'만':String(Math.floor(n));
-function pvp(mult,range){const A=EX.api;if(!A||jailed()||arr||full||cur?.safe)return false;let id=null,bd=range;
+function pvp(mult,range){const A=EX.api;if(!A||jailed()||arr||full)return false;let id=null,bd=range+5;
  for(const[k,o]of others){const d=Math.hypot(o.g.position.x-pl.x,o.g.position.z-pl.z);if(d<bd){bd=d;id=k}}
- if(!id)return false;const a=atk(),dm=Math.max(1,Math.round(R(Math.max(1,a-3),a+5)*mult));hitAt[id]=Date.now();hitPos[id]={x:pl.x,z:pl.z};
+ if(!id)return false;if(cur?.safe){if(Date.now()-(pvp.w||0)>3000){pvp.w=Date.now();say('🛡️ 안전지대에서는 PK를 할 수 없어요.')}return false}const a=atk(),dm=Math.max(1,Math.round(R(Math.max(1,a-3),a+5)*mult));hitAt[id]=Date.now();hitPos[id]={x:pl.x,z:pl.z};
  A.setDoc(A.doc(A.db,'hit',id),{from:A.uid,nick:P.nick,dmg:dm,t:Date.now()}).catch(()=>say('PK 실패 — 규칙 확인'));return true}
 /* 체포 형량: PK 1회 5~30분 / 2~3회 1~12시간 / 4~6회 1~7일 / 7회 이상 영구 */
 const jailFor=n=>n<=1?Date.now()+R(5,30)*6e4:n<=3?Date.now()+R(1,12)*36e5:n<=6?Date.now()+R(1,7)*864e5:-1;
