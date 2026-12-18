@@ -103,7 +103,7 @@ async function initFirebase(){if(!FB_CONFIG)return;try{
  const uid=await new Promise(r=>{onAuthStateChanged(au,u=>u&&r(u.uid));signInAnonymously(au).catch(()=>r(null))});if(!uid)return;
  STORE.remote={uid,
   push:o=>{if(o.nick)setDoc(doc(db,'ranks',String(Math.max(0,SVL.indexOf(o.sv||'크로노스'))),'p',uid),{nick:o.nick,lv:Number(o.lv)||1,job:o.job||'',t:Date.now()}).catch(()=>{});return setDoc(doc(db,'players',uid),{json:JSON.stringify(o),t:o.t||0,nick:o.nick||''})},
-   rank:async()=>(await getDocs(query(collection(db,'ranks',sid(),'p'),orderBy('lv','desc'),limit(20)))).docs.map(d=>d.data()),
+   rank:async()=>(await getDocs(query(collection(db,'ranks',sid(),'p'),orderBy('lv','desc'),limit(20)))).docs.map(d=>({...d.data(),id:d.id})),
    chatSend:t=>addDoc(collection(db,'chat',sid(),'m'),{uid,nick:P.nick,text:t,t:Date.now()}),
    mailSend:async(n,t)=>{const s=await getDoc(doc(db,'nicks',norm(n)));if(!s.exists())throw new Error('nouser');return addDoc(collection(db,'mail'),{to:s.data().uid,fromUid:uid,from:P.nick,text:t,t:Date.now()})},
    mailDel:id=>deleteDoc(doc(db,'mail',id)),
@@ -113,7 +113,7 @@ async function initFirebase(){if(!FB_CONFIG)return;try{
  const s=await getDoc(doc(db,'players',uid));
  if(s.exists()){const r=JSON.parse(s.data().json);if((r.t||0)>(P.t||0)){P=Object.assign(def(),r);sbar();say('☁️ 서버 저장 데이터를 불러왔습니다.')}}
  else if(P.nick)STORE.push(P);
- STORE.remote.subChat();say('☁️ 서버 연결됨')}catch(e){STORE.remote=null;say('서버 연결 실패 — 이 브라우저에만 저장됩니다.')}}
+ STORE.remote.subChat();netStart({db,doc,setDoc,deleteDoc,collection,query,where,onSnapshot,getDocs,uid});say('☁️ 서버 연결됨')}catch(e){STORE.remote=null;say('서버 연결 실패 — 이 브라우저에만 저장됩니다.')}}
 
 /* ---------- 3D 월드 ---------- */
 const cv=$('#c'),ren=new THREE.WebGLRenderer({canvas:cv,antialias:true});ren.setPixelRatio(Math.min(devicePixelRatio,2));
@@ -485,9 +485,33 @@ function draw(){const w=innerWidth,h=innerHeight;if(cv.width!==w*ren.getPixelRat
  const sy=Math.sin(pl.yaw),cy=Math.cos(pl.yaw),sp=Math.sin(pl.pitch),cp=Math.cos(pl.pitch);
  if(fp){cam.position.set(pl.x,1.8,pl.z);cam.lookAt(pl.x-sy*cp,1.8-sp,pl.z-cy*cp)}
  else{let n=1;while(n<7&&!hit(pl.x+sy*cp*(n+.5),2+sp*n,pl.z+cy*cp*(n+.5)))n+=.5;cam.position.set(pl.x+sy*cp*n,Math.max(.6,2+sp*n),pl.z+cy*cp*n);cam.lookAt(pl.x,1.8,pl.z)}
- ren.render(scene,cam)}
+ netDraw();ren.render(scene,cam)}
+/* ---------- 다른 유저 표시 ---------- */
+const others=new Map(),MAXP=6;let full=false;
+function showFull(){full=true;const d=document.createElement('div');d.style.cssText='position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.9);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px';
+ d.innerHTML='<h3>'+esc(SVL[sid()]||P.sv||'크로노스')+' 서버가 가득 찼습니다 ('+MAXP+'명)</h3><select style="font:inherit;padding:8px">'+SVL.map((n,i)=>'<option value="'+i+'">'+esc(n)+'</option>').join('')+'</select><button data-go style="font:inherit;padding:8px 20px">이동</button><button data-re style="font:inherit;padding:8px 20px">다시 시도</button>';
+ d.querySelector('[data-go]').onclick=()=>swSv(d.querySelector('select').value);d.querySelector('[data-re]').onclick=()=>location.reload();document.body.appendChild(d)}
+function netDrop(id){const o=others.get(id);if(!o)return;scene.remove(o.g,o.l);o.l.material.map.dispose();o.l.material.dispose();others.delete(id);mpRender()}
+function netStart({db,doc,setDoc,deleteDoc,collection,query,where,onSnapshot,getDocs,uid}){
+ const me=doc(db,'pos',sid(),'u',uid);let key='',sent=0,warned=false,busy=false;
+ const fail=()=>{if(!warned){warned=true;say('⚠️ 위치 공유 실패 — Firestore 규칙 확인')}};
+ const send=async()=>{if(!P.nick||document.hidden||full||busy)return;
+  if(Date.now()-sent>45000){busy=true;try{const q=await getDocs(query(collection(db,'pos',sid(),'u'),where('t','>',Date.now()-45000)));if(q.docs.filter(d=>d.id!==uid).length>=MAXP){showFull();return}}catch(e){fail();return}finally{busy=false}}
+  const x=+pl.x.toFixed(1),z=+pl.z.toFixed(1),r=+pl.yaw.toFixed(1),k=x+','+z+','+r+','+P.nick,now=Date.now();
+  if(k===key&&now-sent<15000)return;key=k;sent=now;setDoc(me,{nick:P.nick,x,z,r,t:now}).catch(fail)};
+ send();setInterval(send,2000);
+ addEventListener('pagehide',()=>{key='';deleteDoc(me).catch(()=>{})});
+ onSnapshot(query(collection(db,'pos',sid(),'u'),where('t','>',Date.now()-60000)),s=>{s.docChanges().forEach(c=>{const id=c.doc.id;if(id===uid)return;if(c.type==='removed')return netDrop(id);
+  const d=c.doc.data();let o=others.get(id);if(o&&o.nick!==d.nick){netDrop(id);o=null}
+  if(!o){const g=pm.clone();g.visible=true;g.position.set(d.x,0,d.z);const l=label(d.nick);l.scale.set(5,.95,1);scene.add(g,l);o={g,l,nick:d.nick,limbs:g.children.filter(m=>m.isGroup)};others.set(id,o);mpRender()}
+  o.x=d.x;o.z=d.z;o.r=d.r;o.seen=Date.now()})},fail)}
+function netDraw(){const now=Date.now(),w=Math.sin(performance.now()/100)*.8;
+ for(const[id,o]of others){if(now-o.seen>45000){netDrop(id);continue}
+  const p=o.g.position,dx=o.x-p.x,dz=o.z-p.z,mv=Math.hypot(dx,dz)>.3;p.x+=dx*.05;p.z+=dz*.05;o.g.rotation.y=o.r;
+  o.limbs.forEach((m,i)=>m.rotation.x=mv?(i===0||i===3?-w:w):0);o.l.position.set(p.x,3.4,p.z)}}
+
 let last=performance.now();
-function loop(t){requestAnimationFrame(loop);const dt=Math.min(.05,(t-last)/1000);last=t;if(!menuOpen)step(dt);draw()}
+function loop(t){requestAnimationFrame(loop);const dt=Math.min(.05,(t-last)/1000);last=t;if(!menuOpen&&!full)step(dt);draw()}
 
 
 /* ---------- 자동사냥: 타이머 없이 '경과 시간'으로 정산 ---------- */
@@ -516,7 +540,8 @@ function toggle(t){if(!P.nick)return;if(menuOpen&&(!t||t===tab)){menuOpen=false;
 function openShop(){if(Math.hypot(pl.x,pl.z+6)<12)toggle('shop')}
 $('#mbtn').onclick=()=>toggle('st');$('#shopBtn').onclick=openShop;
 const row=(a,b)=>'<div class="row"><span>'+a+'</span><span>'+b+'</span></div>';
-const mpRankH=()=>MP.rank.length?MP.rank.map((r,k)=>row((k+1)+'위 '+esc(r.nick),'Lv.'+F(r.lv))).join(''):'<p>아직 기록이 없습니다.</p>';
+const onDot=id=>{const on=!full&&(id===STORE.remote?.uid||others.has(id));return '<span title="'+(on?'접속 중':'미접속')+'" style="display:inline-block;width:9px;height:9px;margin-left:6px;border-radius:50%;background:'+(on?'#3ddc5a;box-shadow:0 0 6px #3ddc5a':'#777')+'"></span>'};
+const mpRankH=()=>MP.rank.length?MP.rank.map((r,k)=>row((k+1)+'위 '+esc(r.nick)+onDot(r.id),'Lv.'+F(r.lv))).join(''):'<p>아직 기록이 없습니다.</p>';
 const mpChatH=()=>MP.chat.length?MP.chat.map(c=>'<div><b>'+esc(c.nick)+'</b> '+esc(c.text)+'</div>').join(''):'<p>아직 대화가 없습니다.</p>';
 const mpMailH=()=>MP.mail.length?MP.mail.map(m=>'<div class="row"><span><b>'+esc(m.from)+'</b><br>'+esc(m.text)+'</span><button data-a="maildel" data-i="'+esc(m.id)+'">삭제</button></div>').join(''):'<p>우편이 없습니다.</p>';
 function mpRender(){if(!menuOpen||tab!=='mp')return;const s=(i,h)=>{const e=$('#'+i);if(e)e.innerHTML=h};s('mprk',mpRankH());s('mpch',mpChatH());s('mpml',mpMailH());s('mpmsg',esc(MP.msg))}
