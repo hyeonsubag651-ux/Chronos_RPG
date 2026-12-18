@@ -540,16 +540,16 @@ function netDrop(id){const o=others.get(id);if(!o)return;scene.remove(o.g,o.l);o
 function netStart({db,doc,setDoc,deleteDoc,collection,query,where,onSnapshot,getDocs,uid}){
  const me=doc(db,'pos',sid(),'u',uid);let key='',sent=0,warned=false,busy=false;
  const fail=()=>{if(!warned){warned=true;say('⚠️ 위치 공유 실패 — Firestore 규칙 확인')}};
- const send=async()=>{if(!P.nick||document.hidden||full||busy)return;
+ let lx=1e9,lz=1e9;const send=async()=>{if(!P.nick||document.hidden||full||busy)return;
   if(Date.now()-sent>45000){busy=true;try{const q=await getDocs(query(collection(db,'pos',sid(),'u'),where('t','>',Date.now()-45000)));if(q.docs.filter(d=>d.id!==uid).length>=MAXP){showFull();return}}catch(e){fail();return}finally{busy=false}}
-  const x=+pl.x.toFixed(1),z=+pl.z.toFixed(1),r=+pl.yaw.toFixed(1),k=x+','+z+','+r+','+P.nick+(P.party||'')+'|'+(P.bt||0)+(P.pk?1:0),now=Date.now();
-  if(k===key&&now-sent<15000)return;key=k;sent=now;const base={nick:(P.bt>0?'💀':P.pk?'🔪':'')+P.nick,x,z,r,pt:P.party||'',t:now};setDoc(me,{...base,bd:P.bt||0}).catch(()=>setDoc(me,base).catch(fail))};
- send();setInterval(send,2000);
+  const x=+pl.x.toFixed(1),z=+pl.z.toFixed(1),r=+pl.yaw.toFixed(1),k=P.nick+(P.party||'')+'|'+(P.bt||0)+(P.pk?1:0),now=Date.now();
+  if(k===key&&now-sent<15000&&Math.hypot(x-lx,z-lz)<5)return;key=k;sent=now;lx=x;lz=z;const base={nick:(P.bt>0?'💀':P.pk?'🔪':'')+P.nick,x,z,r,pt:P.party||'',t:now};setDoc(me,{...base,bd:P.bt||0}).catch(()=>setDoc(me,base).catch(fail))};
+ send();setInterval(send,5000);
  addEventListener('pagehide',()=>{key='';deleteDoc(me).catch(()=>{})});
  onSnapshot(query(collection(db,'pos',sid(),'u'),where('t','>',Date.now()-60000)),s=>{s.docChanges().forEach(c=>{const id=c.doc.id;if(id===uid)return;if(c.type==='removed')return netDrop(id);
   const d=c.doc.data();let o=others.get(id);if(o&&(o.nick!==d.nick||(o.bd||0)!==(d.bd||0))){netDrop(id);o=null}
   if(!o){const g=pm.clone();g.visible=true;g.position.set(d.x,0,d.z);const l=label(d.bd>0?'💀 '+KM(d.bd)+'G '+d.nick.replace(/^💀/,''):d.nick,d.bd>0||d.nick.startsWith('💀')||d.nick.startsWith('🔪')?'#ff5a5a':null);l.scale.set(5,.95,1);scene.add(g,l);o={g,l,nick:d.nick,bd:d.bd||0,limbs:g.children.filter(m=>m.isGroup)};others.set(id,o);mpRender()}
-  o.pt=d.pt;o.x=d.x;o.z=d.z;o.r=d.r;o.seen=Date.now()})},fail)}
+  o.pt=d.pt;if(Math.hypot(d.x-o.x,d.z-o.z)<=6){o.g.position.x=d.x;o.g.position.z=d.z}o.x=d.x;o.z=d.z;o.r=d.r;o.seen=Date.now()})},fail)}
 function netDraw(){const now=Date.now(),w=Math.sin(performance.now()/100)*.8;
  for(const[id,o]of others){if(now-o.seen>45000){netDrop(id);continue}
   const p=o.g.position,dx=o.x-p.x,dz=o.z-p.z,mv=Math.hypot(dx,dz)>.3;p.x+=dx*.05;p.z+=dz*.05;o.g.rotation.y=o.r;
