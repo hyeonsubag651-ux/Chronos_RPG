@@ -974,12 +974,12 @@ async function cdRedeem(){const A=EX.api,key=cdV('cdc').toUpperCase(),n=Date.now
  catch(x){CD.msg='❌ 코드 처리에 실패했습니다. ('+(x&&x.code||'오류')+')'}cdRe()}
 async function cdAdmin(a){const A=EX.api;if(!isCreator())return;if(!A){CD.msg='❌ 서버에 연결되어야 합니다.';return cdRe()}
  try{if(a==='n_cl'){const s=await A.getDocs(A.collection(A.db,'codes'));CD.list=s.docs.map(d=>d.data());CD.msg=''}
- else{const code=cdV('cda');if(!code){CD.msg='❌ 코드를 입력해주세요.';return cdRe()}
+ else{let code=cdV('cda'),rw=cdV('cdr');if(!rw){const m=/^(\S+)\s+(.+)$/.exec(code);if(m){code=m[1];rw=m[2]}}if(!code){CD.msg='❌ 코드를 입력해주세요.';return cdRe()}
   if(!/^[^\s,=:\/]{2,30}$/.test(code)){CD.msg='❌ 코드는 공백/쉼표/=/:// 없이 2~30자로 만들어주세요.';return cdRe()}
   const key=code.toUpperCase(),ref=A.doc(A.db,'codes',key),ex=await A.getDoc(ref);
   if(a==='n_cx'){if(!ex.exists())CD.msg='❌ 존재하지 않는 코드예요: '+code;else{await A.deleteDoc(ref);CD.msg='🗑️ 코드를 삭제했어요: '+ex.data().code}}
   else{if(ex.exists()){CD.msg='❌ 이미 있는 코드예요: '+ex.data().code+' (먼저 삭제 후 다시 추가)';return cdRe()}
-   const p=cdParse(code,cdV('cdr'));if(p.err){CD.msg=p.err;return cdRe()}await A.setDoc(ref,p.e);
+   if(!rw){CD.msg='❌ 보상 칸이 비어 있어요. 코드 이름 칸 아래의 보상 칸에 입력해주세요.';return cdRe()}const p=cdParse(code,rw);if(p.err){CD.msg=p.err;return cdRe()}await A.setDoc(ref,p.e);
    CD.msg='✅ 코드가 추가되었어요! 🔑 '+code+' · '+cdParts(p.e).join(' / ')+' · '+(p.e.maxUses>0?'선착순 '+p.e.maxUses+'명':'인원 제한 없음')+' · '+(p.e.expiresAt>0?cdDate(p.e.expiresAt)+'까지':'기간 제한 없음')}}}
  catch(x){CD.msg='❌ 실패했습니다. ('+(x&&x.code||'오류')+') Firestore 규칙에서 codes 컬렉션 접근을 허용했는지 확인해주세요.'}cdRe()}
 function cdHtml(){let h='<h3>🎟️ 코드 입력</h3><p><small>받은 코드를 입력하면 보상을 받아요. (서버 연결 필요, 코드당 1회)</small></p>'+inp('cdc','코드 (예: NEWBIE)')+'<button data-a="n_cr">코드 입력</button>';
