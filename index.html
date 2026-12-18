@@ -428,7 +428,7 @@ const LOCKED=['정지·정지해제·영정','전체지급·전체회수','임�
 const opt=(list,sel)=>list.map(([v,t])=>'<option value="'+v+'"'+(String(v)===String(sel)?' selected':'')+'>'+t+'</option>').join('');
 function admHtml(){const st='style="width:100%;margin:3px 0;font:inherit"';return'<h3>관리자</h3><p>'+aMsg+'</p>'+
  '직급 (테스트용)<select id="ar" '+st+'>'+opt(RANK.map((r,i)=>[i,r]),aRank)+'</select>수량<input id="an" type="number" min="1" value="'+aNum+'" '+st+'>아이템<select id="ai" '+st+'>'+opt(Object.keys(I).map(k=>[k,nm(k)]),aItem)+'</select>칭호<select id="at" '+st+'>'+opt(Object.keys(TT).map(k=>[k,TT[k][0]]),aTitle)+'</select><p>'+
- Object.keys(ADM).map(k=>'<button data-a="adm" data-i="'+k+'" style="margin:2px">'+ADM[k][0]+'</button>').join('')+'</p><h3>멀티에서 열릴 기능</h3>'+LOCKED.map(x=>row(x,'🔒')).join('')}
+ Object.keys(ADM).map(k=>'<button data-a="adm" data-i="'+k+'" style="margin:2px">'+ADM[k][0]+'</button>').join('')+'</p>'+(EX.rank>0?staffHtml():'<h3>운영</h3><p>운영 권한이 없습니다. 출석·PVP 메뉴의 내 UID를 staff 에 등록하세요.</p>')}
 function admAct(id){const c=ADM[id];if(!c||!isCreator())return;aRank=+$('#ar').value;aNum=Math.max(1,Math.floor(+$('#an').value)||1);aItem=$('#ai').value;aTitle=$('#at').value;if(id!=='wipe')wipeArm=false;aMsg=aRank<c[1]?RANK[c[1]]+' 이상만 쓸 수 있습니다.':c[2](aNum)}
 /* ---------- 회원가입 (nameTaken은 DB 연결 때 서버 조회로 교체) ---------- */
 const CREATOR='크로노스',isCreator=()=>P.nick===CREATOR,norm=s=>String(s).normalize('NFKC').replace(/\s/g,'').toLowerCase();
@@ -512,25 +512,29 @@ function netDraw(){const now=Date.now(),w=Math.sin(performance.now()/100)*.8;
 
 /* ---------- 출석 · 결투 · 운영 ---------- */
 const GR=['유저','부관리자','관리자','총괄관리자','부개발자','개발자','총괄개발자','운영자'],EX={api:null,rank:0,req:null,msg:'',un:null};
-const kday=()=>Math.floor((Date.now()+324e5)/864e5),re=()=>{if(menuOpen&&tab==='ex')show()},xb=(a,t,i='')=>'<button data-a="x_'+a+'" data-i="'+i+'">'+t+'</button>';
+const kday=()=>Math.floor((Date.now()+324e5)/864e5),re=()=>{if(menuOpen&&(tab==='ex'||tab==='adm'))show()},xb=(a,t,i='')=>'<button data-a="x_'+a+'" data-i="'+i+'">'+t+'</button>';
 const inp=(id,ph)=>'<input id="'+id+'" placeholder="'+ph+'" style="width:100%;margin:3px 0;font:inherit">';
 function exStart(api){EX.api=api;pkStart(api);const{db,doc,onSnapshot,uid}=api,no=()=>{};
- onSnapshot(doc(db,'staff',uid),s=>{EX.rank=s.exists()?s.data().r:0;re()},no);
+ onSnapshot(doc(db,'staff',uid),s=>{EX.rank=s.exists()?s.data().r:0;maintView();re()},no);
  onSnapshot(doc(db,'bans',uid),s=>{if(s.exists()){full=true;document.body.innerHTML='<h3 style="padding:40px;text-align:center">⛔ 정지된 계정입니다.</h3>'}},no);
- onSnapshot(doc(db,'meta','notice'),s=>{if(s.exists()&&s.data().text)say('📢 '+s.data().text)},no);
- onSnapshot(doc(db,'meta','gift'),s=>{const g=s.data();if(g&&P.nick&&g.id>(P.gift||0)&&Date.now()-g.id<6048e5){P.gift=g.id;P.gold+=g.gold;save();say('🎁 전체지급 '+F(g.gold)+'G')}},no);
+ onSnapshot(doc(db,'meta','notice'),s=>{const d=s.data()||{};EX.maint=!!d.maint;EX.text=d.text||'';maintView();if(d.text)say('📢 '+d.text)},no);
+ onSnapshot(doc(db,'meta','gift'),s=>{const g=s.data();if(g&&P.nick&&g.id>(P.gift||0)&&Date.now()-g.id<6048e5){P.gift=g.id;P.gold=Math.max(0,P.gold+g.gold);save();say((g.gold>0?'🎁 전체지급 ':'📤 전체회수 ')+F(Math.abs(g.gold))+'G')}},no);
  onSnapshot(doc(db,'duel',String(sid()),'d',uid),s=>{const d=s.data();EX.req=d&&!d.done&&Date.now()-d.t<60000?d:null;if(EX.req)say('⚔️ '+d.nick+'님의 결투 신청! (출석·PVP 메뉴)');re()},no)}
 const rec=win=>{P[win?'pw':'pl']=(P[win?'pw':'pl']||0)+1;say(win?'🏆 결투 승리!':'💀 결투 패배');save();re()};
 function fight(a,b){let ha=a.h,hb=b.h;for(let i=0;i<100;i++){hb-=Math.max(1,a.a-b.d)*(.8+Math.random()*.4);if(hb<=0)return true;ha-=Math.max(1,b.a-a.d)*(.8+Math.random()*.4);if(ha<=0)return false}return ha/a.h>=hb/b.h}
+function staffHtml(){const r=EX.rank;let h='<h3>🛠 운영 ('+(GR[r]||'제작자')+')</h3><p>'+EX.msg+'</p>'+inp('xn','닉네임')+xb('ban','정지')+xb('unban','정지해제');
+ if(r>=3)h+='<select id="xr">'+GR.map((g,i)=>i<r?'<option value="'+i+'">'+g+'</option>':'').join('')+'</select>'+xb('rank','임명/해임');
+ if(r>=2)h+=inp('xt','공지 내용')+xb('notice','공지')+xb('mon','점검 시작')+xb('moff','점검 종료');
+ if(r>=5)h+=inp('xg','골드')+xb('gift','전체지급')+xb('takeall','전체회수');
+ return h}
+function maintView(){let d=$('#maint');if(!EX.maint||EX.rank>0){d?.remove();return}
+ if(!d){d=document.createElement('div');d.id='maint';d.style.cssText='position:fixed;inset:0;z-index:9997;background:#111;color:#ddd;display:flex;align-items:center;justify-content:center';d.textContent='🔧 점검 중입니다.';document.body.appendChild(d)}}
 function exHtml(){let h='<h3>📅 출석</h3>'+row('연속 '+(P.ast||0)+'일',P.att===kday()?'오늘 완료':xb('att','출석하기'));
  h+='<h3>⚔️ 결투</h3><p>'+(P.pw||0)+'승 '+(P.pl||0)+'패</p>';
  if(EX.req)h+=row(esc(EX.req.nick)+'의 신청',xb('yes','수락')+xb('no','거절'));
  h+=[...others].map(([id,o])=>row(esc(o.nick),xb('duel','신청',id))).join('')||'<p>접속 중인 상대가 없습니다.</p>';
+ if(EX.rank>0&&!isCreator())h+=staffHtml();
  h+='<p><small>내 UID: '+(EX.api?EX.api.uid:'서버 연결 안 됨')+'</small></p>';
- const r=EX.rank;if(r>0){h+='<h3>🛠 운영 ('+(GR[r]||'제작자')+')</h3><p>'+EX.msg+'</p>'+inp('xn','닉네임')+xb('ban','정지')+xb('unban','정지해제');
-  if(r>=3)h+='<select id="xr">'+GR.map((g,i)=>i<r?'<option value="'+i+'">'+g+'</option>':'').join('')+'</select>'+xb('rank','임명/해임');
-  if(r>=2)h+=inp('xt','공지 내용')+xb('notice','공지');
-  if(r>=5)h+=inp('xg','전체지급 골드')+xb('gift','전체지급')}
  return h}
 async function exAct(a,id){
  if(a==='x_att'){if(P.att===kday())return;const g=Math.min(2000,300+(P.att===kday()-1?P.ast||0:0)*50);P.ast=P.att===kday()-1?(P.ast||0)+1:1;P.att=kday();P.gold+=g;say('🎁 출석 +'+g+'G');save();return show()}
@@ -539,8 +543,9 @@ async function exAct(a,id){
   if(a==='x_duel'){if(EX.un)EX.un();const t=Date.now();await setDoc(box(id),{from:uid,nick:P.nick,a:atk(),d:dfn(),h:P.mhp,t});say('⚔️ 결투를 신청했습니다.');
    EX.un=onSnapshot(box(id),s=>{const d=s.data();if(d&&d.from===uid&&d.t===t&&d.done){EX.un();EX.un=null;if(d.ok)rec(d.win===uid);else say('상대가 결투를 거절했습니다.')}})}
   else if(a==='x_yes'||a==='x_no'){const q=EX.req;if(!q)return;EX.req=null;const ok=a==='x_yes'&&Date.now()-q.t<60000,me=ok&&fight({a:atk(),d:dfn(),h:P.mhp},q);await setDoc(box(uid),{...q,done:true,ok,win:me?uid:q.from});if(ok)rec(me)}
-  else if(a==='x_notice')await setDoc(doc(db,'meta','notice'),{text:v('xt').slice(0,100),t:Date.now()});
-  else if(a==='x_gift'){const g=Math.floor(+v('xg'));if(!(g>0))return;await setDoc(doc(db,'meta','gift'),{id:Date.now(),gold:g});EX.msg='전체지급 완료'}
+  else if(a==='x_notice')await setDoc(doc(db,'meta','notice'),{text:v('xt').slice(0,100),maint:!!EX.maint,t:Date.now()});
+  else if(a==='x_mon'||a==='x_moff')await setDoc(doc(db,'meta','notice'),{text:EX.text||'',maint:a==='x_mon',t:Date.now()});
+  else if(a==='x_gift'||a==='x_takeall'){const g=Math.floor(+v('xg'));if(!(g>0))return;await setDoc(doc(db,'meta','gift'),{id:Date.now(),gold:a==='x_gift'?g:-g});EX.msg='처리 완료'}
   else{const rk=+v('xr'),s=await getDoc(doc(db,'nicks',norm(v('xn'))));if(!s.exists())EX.msg='없는 닉네임';else{const to=s.data().uid;
     if(a==='x_ban')await setDoc(doc(db,'bans',to),{t:Date.now()});else if(a==='x_unban')await deleteDoc(doc(db,'bans',to));else if(rk)await setDoc(doc(db,'staff',to),{r:rk});else await deleteDoc(doc(db,'staff',to));EX.msg='처리 완료'}}
  }catch(e){EX.msg='권한이 없거나 실패';say('요청 실패 — 권한/규칙 확인')}
@@ -565,7 +570,7 @@ setInterval(()=>{let d=$('#jail');if(!jailed()){d?.remove();return}
  const m=Math.ceil((P.jail-Date.now())/6e4);d.textContent='⛓️ 지하 감옥\n'+(P.jail===-1?'영.원.히. 수감되었습니다.':'남은 시간: '+Math.floor(m/60)+'시간 '+m%60+'분')},1000);
 
 let last=performance.now();
-function loop(t){requestAnimationFrame(loop);const dt=Math.min(.05,(t-last)/1000);last=t;if(!menuOpen&&!full&&!jailed())step(dt);draw()}
+function loop(t){requestAnimationFrame(loop);const dt=Math.min(.05,(t-last)/1000);last=t;if(!menuOpen&&!full&&!jailed()&&!$('#maint'))step(dt);draw()}
 
 
 /* ---------- 자동사냥: 타이머 없이 '경과 시간'으로 정산 ---------- */
