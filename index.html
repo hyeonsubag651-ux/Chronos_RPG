@@ -114,8 +114,8 @@ async function initFirebase(){if(!FB_CONFIG)return;try{
  const[{initializeApp},{getAuth,signInAnonymously,onAuthStateChanged},{getFirestore,doc,getDoc,setDoc,runTransaction,collection,query,orderBy,limit,getDocs,addDoc,onSnapshot,deleteDoc,where}]=await Promise.all([import(B+'firebase-app.js'),import(B+'firebase-auth.js'),import(B+'firebase-firestore.js')]);
  const au=getAuth(initializeApp(FB_CONFIG)),db=getFirestore();
  const uid=await new Promise(r=>{onAuthStateChanged(au,u=>u&&r(u.uid));signInAnonymously(au).catch(()=>r(null))});if(!uid)return;
- let db2=db,uid2=uid;const rc=RT_FB[P.sv||'크로노스'];
- if(rc){try{const ap=initializeApp(rc,'rt'),a2=getAuth(ap);db2=getFirestore(ap);uid2=await new Promise(r=>{onAuthStateChanged(a2,u=>u&&r(u.uid));signInAnonymously(a2).catch(()=>r(null))});if(!uid2)throw 0}catch(e){db2=db;uid2=uid;say('⚠️ 서버 전용 DB 연결 실패 — 기본 DB로 연결합니다')}}
+ let db2=db,uid2=uid,ec='';const rc=RT_FB[P.sv||'크로노스'];
+ if(rc){try{const ap=initializeApp(rc,'rt'),a2=getAuth(ap);db2=getFirestore(ap);uid2=await new Promise(r=>{onAuthStateChanged(a2,u=>u&&r(u.uid));signInAnonymously(a2).catch(x=>{ec=x&&x.code||String(x);r(null)})});if(!uid2)throw 0}catch(e){db2=db;uid2=uid;say('⚠️ 서버 전용 DB 연결 실패('+(ec||e&&e.code||e&&e.message||'?')+') — 기본 DB로 연결합니다')}}
  STORE.remote={uid,
   push:o=>{if(o.nick)setDoc(doc(db,'ranks',String(Math.max(0,SVL.indexOf(o.sv||'크로노스'))),'p',uid),{nick:o.nick,lv:Number(o.lv)||1,job:o.job||'',t:Date.now()}).catch(()=>{});return setDoc(doc(db,'players',uid),{json:JSON.stringify(o),t:o.t||0,nick:o.nick||''})},
    rank:async()=>(await getDocs(query(collection(db,'ranks',sid(),'p'),orderBy('lv','desc'),limit(20)))).docs.map(d=>({...d.data(),id:d.id})),
@@ -558,7 +558,7 @@ function netStart({db,doc,setDoc,deleteDoc,collection,query,where,onSnapshot,get
  let lx=1e9,lz=1e9;const send=async()=>{if(!P.nick||document.hidden||full||busy)return;
   if(Date.now()-sent>45000){busy=true;try{const q=await getDocs(query(collection(db,'pos',sid(),'u'),where('t','>',Date.now()-45000)));if(q.docs.filter(d=>d.id!==uid).length>=MAXP){showFull();return}}catch(e){fail();return}finally{busy=false}}
   const x=+pl.x.toFixed(1),z=+pl.z.toFixed(1),r=+pl.yaw.toFixed(1),k=P.nick+(P.party||'')+'|'+(P.bt||0)+(P.pk?1:0),now=Date.now();
-  if(k===key&&now-sent<15000&&Math.hypot(x-lx,z-lz)<5)return;key=k;sent=now;lx=x;lz=z;const base={nick:(P.bt>0?'💀':P.pk?'🔪':'')+P.nick,x,z,r,pt:P.party||'',t:now};setDoc(me,{...base,bd:P.bt||0}).catch(()=>setDoc(me,base).catch(fail))};
+  if(k===key&&now-sent<30000&&Math.hypot(x-lx,z-lz)<5)return;key=k;sent=now;lx=x;lz=z;const base={nick:(P.bt>0?'💀':P.pk?'🔪':'')+P.nick,x,z,r,pt:P.party||'',t:now};setDoc(me,{...base,bd:P.bt||0}).catch(()=>setDoc(me,base).catch(fail))};
  send();setInterval(send,5000);
  addEventListener('pagehide',()=>{key='';deleteDoc(me).catch(()=>{})});
  onSnapshot(query(collection(db,'pos',sid(),'u'),where('t','>',Date.now()-60000)),s=>{s.docChanges().forEach(c=>{const id=c.doc.id;if(id===uid)return;if(c.type==='removed')return netDrop(id);
