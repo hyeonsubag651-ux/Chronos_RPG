@@ -107,24 +107,28 @@ const MULTI={on:false,server:'크로노스 (로컬)',guild:'없음',rank:[],part
 
 /* ---------- Firebase (무료 Spark 플랜: Auth + Firestore). FB_CONFIG 를 채우면 자동으로 켜집니다 ---------- */
 const FB_CONFIG={apiKey:"AIzaSyA0j3RCvb_zdb512KLFN6HInMvaHmAGICk",authDomain:"chronosrpg-90129.firebaseapp.com",projectId:"chronosrpg-90129",storageBucket:"chronosrpg-90129.firebasestorage.app",messagingSenderId:"353408805207",appId:"1:353408805207:web:f2287a7231df8aeee43612"}; /* Firebase 콘솔 > 프로젝트 설정 > 내 앱(웹) > SDK 설정의 config 객체를 그대로 붙여넣기 */
+/* 서버별 전용 Firebase(위치·채팅·PK·결투 전용). null 이면 위의 기본 FB_CONFIG 를 같이 씁니다. 새 프로젝트의 config 를 그대로 붙여넣으세요 */
+const RT_FB={'워레이':{apiKey:"AIzaSyDaSWYxeZJVgGBUQOXPJ8RiG7yPZ8T0K8Y",authDomain:"chronosrpg2.firebaseapp.com",projectId:"chronosrpg2",storageBucket:"chronosrpg2.firebasestorage.app",messagingSenderId:"1049360021544",appId:"1:1049360021544:web:00ce1e766d6c9383e45d1d"},'그레이트':{apiKey:"AIzaSyAGQYbkhOnx9cftjc8bf9IrDSAz9b8kjAo",authDomain:"chronos-great.firebaseapp.com",projectId:"chronos-great",storageBucket:"chronos-great.firebasestorage.app",messagingSenderId:"847686861824",appId:"1:847686861824:web:e92f7b2ef57706c440c4e5"}};
 async function initFirebase(){if(!FB_CONFIG)return;try{
  const B='https://www.gstatic.com/firebasejs/10.12.2/';
  const[{initializeApp},{getAuth,signInAnonymously,onAuthStateChanged},{getFirestore,doc,getDoc,setDoc,runTransaction,collection,query,orderBy,limit,getDocs,addDoc,onSnapshot,deleteDoc,where}]=await Promise.all([import(B+'firebase-app.js'),import(B+'firebase-auth.js'),import(B+'firebase-firestore.js')]);
  const au=getAuth(initializeApp(FB_CONFIG)),db=getFirestore();
  const uid=await new Promise(r=>{onAuthStateChanged(au,u=>u&&r(u.uid));signInAnonymously(au).catch(()=>r(null))});if(!uid)return;
+ let db2=db,uid2=uid;const rc=RT_FB[P.sv||'크로노스'];
+ if(rc){try{const ap=initializeApp(rc,'rt'),a2=getAuth(ap);db2=getFirestore(ap);uid2=await new Promise(r=>{onAuthStateChanged(a2,u=>u&&r(u.uid));signInAnonymously(a2).catch(()=>r(null))});if(!uid2)throw 0}catch(e){db2=db;uid2=uid;say('⚠️ 서버 전용 DB 연결 실패 — 기본 DB로 연결합니다')}}
  STORE.remote={uid,
   push:o=>{if(o.nick)setDoc(doc(db,'ranks',String(Math.max(0,SVL.indexOf(o.sv||'크로노스'))),'p',uid),{nick:o.nick,lv:Number(o.lv)||1,job:o.job||'',t:Date.now()}).catch(()=>{});return setDoc(doc(db,'players',uid),{json:JSON.stringify(o),t:o.t||0,nick:o.nick||''})},
    rank:async()=>(await getDocs(query(collection(db,'ranks',sid(),'p'),orderBy('lv','desc'),limit(20)))).docs.map(d=>({...d.data(),id:d.id})),
-   chatSend:t=>badWord(t)?Promise.reject({code:'금칙어가 포함되어 있습니다'}):addDoc(collection(db,'chat',sid(),'m'),{uid,nick:P.nick,text:t,t:Date.now()}),
+   chatSend:t=>badWord(t)?Promise.reject({code:'금칙어가 포함되어 있습니다'}):addDoc(collection(db2,'chat',sid(),'m'),{uid:uid2,nick:P.nick,text:t,t:Date.now()}),
    mailSend:async(n,t)=>{const s=await getDoc(doc(db,'nicks',norm(n)));if(!s.exists())throw new Error('nouser');return addDoc(collection(db,'mail'),{to:s.data().uid,fromUid:uid,from:P.nick,text:t,t:Date.now()})},
    mailDel:id=>deleteDoc(doc(db,'mail',id)),
   claim:n=>runTransaction(db,async tx=>{const r=doc(db,'nicks',norm(n)),s=await tx.get(r);if(s.exists()&&s.data().uid!==uid)throw new Error('taken');tx.set(r,{uid})})};
- let un=null;STORE.remote.subChat=()=>{if(un)un();MP.chat=[];un=onSnapshot(query(collection(db,'chat',sid(),'m'),orderBy('t','desc'),limit(30)),s=>{MP.chat=s.docs.map(d=>d.data()).reverse();mpRender();chatRender()},e=>say('채팅 불러오기 실패: '+e.code))};
+ let un=null;STORE.remote.subChat=()=>{if(un)un();MP.chat=[];un=onSnapshot(query(collection(db2,'chat',sid(),'m'),orderBy('t','desc'),limit(30)),s=>{MP.chat=s.docs.map(d=>d.data()).reverse();mpRender();chatRender()},e=>say('채팅 불러오기 실패: '+e.code))};
  onSnapshot(query(collection(db,'mail'),where('to','==',uid),limit(30)),s=>{MP.mail=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>b.t-a.t);mpRender()},()=>{});
  const s=await getDoc(doc(db,'players',uid));
  if(s.exists()){const r=JSON.parse(s.data().json);if((r.t||0)>(P.t||0)){P=Object.assign(def(),r);sbar();say('☁️ 서버 저장 데이터를 불러왔습니다.')}}
  else if(P.nick)STORE.push(P);
- STORE.remote.subChat();exStart({db,doc,getDoc,setDoc,deleteDoc,runTransaction,onSnapshot,collection,query,orderBy,limit,getDocs,uid});netStart({db,doc,setDoc,deleteDoc,collection,query,where,onSnapshot,getDocs,uid});say('☁️ 서버 연결됨')}catch(e){STORE.remote=null;say('서버 연결 실패 — 이 브라우저에만 저장됩니다.')}}
+ STORE.remote.subChat();exStart({db,doc,getDoc,setDoc,deleteDoc,runTransaction,onSnapshot,collection,query,orderBy,limit,getDocs,uid,rt:{db:db2,uid:uid2}});netStart({db:db2,doc,setDoc,deleteDoc,collection,query,where,onSnapshot,getDocs,uid:uid2});say('☁️ 서버 연결됨')}catch(e){STORE.remote=null;say('서버 연결 실패 — 이 브라우저에만 저장됩니다.')}}
 
 /* ---------- 3D 월드 ---------- */
 const cv=$('#c'),MOB=/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)||matchMedia('(pointer:coarse)').matches,PRM=Math.min(devicePixelRatio,MOB?1.5:2),ren=new THREE.WebGLRenderer({canvas:cv,antialias:!MOB,powerPreference:'high-performance'});ren.setPixelRatio(PRM);
@@ -570,12 +574,12 @@ function netDraw(){const now=Date.now(),w=Math.sin(performance.now()/100)*.8;
 const GR=['유저','부관리자','관리자','총괄관리자','부개발자','개발자','총괄개발자','운영자'],EX={api:null,rank:0,req:null,msg:'',un:null};
 const kday=()=>Math.floor((Date.now()+324e5)/864e5),re=()=>{if(menuOpen&&(tab==='ex'||tab==='adm'))show()},xb=(a,t,i='')=>'<button data-a="x_'+a+'" data-i="'+i+'">'+t+'</button>';
 const inp=(id,ph)=>'<input id="'+id+'" placeholder="'+ph+'" style="width:100%;margin:3px 0;font:inherit">';
-function exStart(api){EX.api=api;pkStart(api);const{db,doc,onSnapshot,uid}=api,no=()=>{};
+function exStart(api){EX.api=api;pkStart({...api,db:api.rt.db,uid:api.rt.uid});const{db,doc,onSnapshot,uid}=api,no=()=>{};
  onSnapshot(doc(db,'staff',uid),s=>{EX.rank=s.exists()?s.data().r:0;maintView();re()},no);
  onSnapshot(doc(db,'bans',uid),s=>{if(s.exists()){full=true;document.body.innerHTML='<h3 style="padding:40px;text-align:center">⛔ 정지된 계정입니다.</h3>'}},no);
  onSnapshot(doc(db,'meta','notice'),s=>{const d=s.data()||{};EX.maint=!!d.maint;EX.text=d.text||'';maintView();if(d.text)say('📢 '+d.text)},no);
  onSnapshot(doc(db,'meta','gift'),s=>{const g=s.data();if(g&&P.nick&&g.id>(P.gift||0)&&Date.now()-g.id<6048e5){P.gift=g.id;P.gold=Math.max(0,P.gold+g.gold);save();say((g.gold>0?'🎁 전체지급 ':'📤 전체회수 ')+F(Math.abs(g.gold))+'G')}},no);
- onSnapshot(doc(db,'duel',String(sid()),'d',uid),s=>{const d=s.data();EX.req=d&&!d.done&&Date.now()-d.t<60000?d:null;if(EX.req)say('⚔️ '+d.nick+'님의 결투 신청! (출석·PVP 메뉴)');re()},no)}
+ onSnapshot(doc(api.rt.db,'duel',String(sid()),'d',api.rt.uid),s=>{const d=s.data();EX.req=d&&!d.done&&Date.now()-d.t<60000?d:null;if(EX.req)say('⚔️ '+d.nick+'님의 결투 신청! (출석·PVP 메뉴)');re()},no)}
 const rec=win=>{P[win?'pw':'pl']=(P[win?'pw':'pl']||0)+1;say(win?'🏆 결투 승리!':'💀 결투 패배');save();re()};
 function fight(a,b){let ha=a.h,hb=b.h;for(let i=0;i<100;i++){hb-=Math.max(1,a.a-b.d)*(.8+Math.random()*.4);if(hb<=0)return true;ha-=Math.max(1,b.a-a.d)*(.8+Math.random()*.4);if(ha<=0)return false}return ha/a.h>=hb/b.h}
 function staffHtml(){const r=EX.rank;let h='<h3>🛠 운영 ('+(GR[r]||'제작자')+')</h3><p>'+EX.msg+'</p>'+inp('xn','닉네임')+xb('ban','정지')+xb('unban','정지해제');
@@ -596,11 +600,11 @@ function exHtml(){let h='<h3>📅 출석</h3>'+row('연속 '+(P.ast||0)+'일',P.
  return h}
 async function exAct(a,id){
  if(a==='x_att'){if(P.att===kday())return;const g=Math.min(2000,300+(P.att===kday()-1?P.ast||0:0)*50);P.ast=P.att===kday()-1?(P.ast||0)+1:1;P.att=kday();P.gold+=g;say('🎁 출석 +'+g+'G');save();return show()}
- const A=EX.api;if(!A)return say('서버에 연결되어 있지 않습니다.');const{db,doc,getDoc,setDoc,deleteDoc,onSnapshot,uid}=A,box=k=>doc(db,'duel',String(sid()),'d',k),v=k=>($('#'+k)?.value||'').trim();
+ const A=EX.api;if(!A)return say('서버에 연결되어 있지 않습니다.');const{db,doc,getDoc,setDoc,deleteDoc,onSnapshot,uid}=A,T=A.rt,box=k=>doc(T.db,'duel',String(sid()),'d',k),v=k=>($('#'+k)?.value||'').trim();
  try{
-  if(a==='x_duel'){if(EX.un)EX.un();const t=Date.now();await setDoc(box(id),{from:uid,nick:P.nick,a:atk(),d:dfn(),h:P.mhp,t});say('⚔️ 결투를 신청했습니다.');
-   EX.un=onSnapshot(box(id),s=>{const d=s.data();if(d&&d.from===uid&&d.t===t&&d.done){EX.un();EX.un=null;if(d.ok)rec(d.win===uid);else say('상대가 결투를 거절했습니다.')}})}
-  else if(a==='x_yes'||a==='x_no'){const q=EX.req;if(!q)return;EX.req=null;const ok=a==='x_yes'&&Date.now()-q.t<60000,me=ok&&fight({a:atk(),d:dfn(),h:P.mhp},q);await setDoc(box(uid),{...q,done:true,ok,win:me?uid:q.from});if(ok)rec(me)}
+  if(a==='x_duel'){if(EX.un)EX.un();const t=Date.now();await setDoc(box(id),{from:T.uid,nick:P.nick,a:atk(),d:dfn(),h:P.mhp,t});say('⚔️ 결투를 신청했습니다.');
+   EX.un=onSnapshot(box(id),s=>{const d=s.data();if(d&&d.from===T.uid&&d.t===t&&d.done){EX.un();EX.un=null;if(d.ok)rec(d.win===T.uid);else say('상대가 결투를 거절했습니다.')}})}
+  else if(a==='x_yes'||a==='x_no'){const q=EX.req;if(!q)return;EX.req=null;const ok=a==='x_yes'&&Date.now()-q.t<60000,me=ok&&fight({a:atk(),d:dfn(),h:P.mhp},q);await setDoc(box(T.uid),{...q,done:true,ok,win:me?T.uid:q.from});if(ok)rec(me)}
   else if(a==='x_notice')await setDoc(doc(db,'meta','notice'),{text:v('xt').slice(0,100),maint:!!EX.maint,t:Date.now()});
   else if(a==='x_mon'||a==='x_moff')await setDoc(doc(db,'meta','notice'),{text:EX.text||'',maint:a==='x_mon',t:Date.now()});
   else if(a==='x_gift'||a==='x_takeall'){const g=Math.floor(+v('xg'));if(!(g>0))return;await setDoc(doc(db,'meta','gift'),{id:Date.now(),gold:a==='x_gift'?g:-g});EX.msg='처리 완료'}
@@ -615,7 +619,7 @@ const KM=n=>n>=1e8?+(n/1e8).toFixed(1)+'억':n>=1e4?+(n/1e4).toFixed(1)+'만':St
 function pvp(mult,range){const A=EX.api;if(!A||jailed()||arr||full)return false;let id=null,bd=range+5;
  for(const[k,o]of others){const d=Math.hypot(o.g.position.x-pl.x,o.g.position.z-pl.z);if(d<bd){bd=d;id=k}}
  if(!id)return false;if(cur?.safe){if(Date.now()-(pvp.w||0)>3000){pvp.w=Date.now();say('🛡️ 안전지대에서는 PK를 할 수 없어요.')}return false}const a=atk(),dm=Math.max(1,Math.round(R(Math.max(1,a-3),a+5)*mult));hitAt[id]=Date.now();hitPos[id]={x:pl.x,z:pl.z};
- A.setDoc(A.doc(A.db,'hit',id),{from:A.uid,nick:P.nick,dmg:dm,t:Date.now()}).catch(()=>say('PK 실패 — 규칙 확인'));return true}
+ A.setDoc(A.doc(A.rt.db,'hit',id),{from:A.rt.uid,nick:P.nick,dmg:dm,t:Date.now()}).catch(()=>say('PK 실패 — 규칙 확인'));return true}
 /* 체포 형량: PK 1회 5~30분 / 2~3회 1~12시간 / 4~6회 1~7일 / 7회 이상 영구 */
 const jailFor=n=>n<=1?Date.now()+R(5,30)*6e4:n<=3?Date.now()+R(1,12)*36e5:n<=6?Date.now()+R(1,7)*864e5:-1;
 function caught(k){k=k||{};const vid=k.from,now=Date.now(),hp=hitPos[vid]||{x:pl.x,z:pl.z};delete hitPos[vid];
