@@ -1279,7 +1279,36 @@ function cdHtml(){let h='<h3>🎟️ 코드 입력</h3><p><small>받은 코드�
   if(CD.list)h+=CD.list.length?CD.list.slice(0,40).map(e=>'<div class="row"><span>🔑 '+e.code+(e.expiresAt>0&&now>e.expiresAt?' ⌛만료':e.maxUses>0&&(e.useCount||0)>=e.maxUses?' 🚫마감':'')+'<br><small>'+cdParts(e).join(' / ')+'<br>사용 '+(e.useCount||0)+'/'+(e.maxUses>0?e.maxUses:'∞')+' · '+(e.expiresAt>0?cdDate(e.expiresAt)+'까지':'무기한')+'</small></span></div>').join(''):'<p>등록된 코드가 없어요.</p>'}
  return h}
 /* ---------- 메뉴 ---------- */
-const TABS=[['st','상태'],['bag','가방'],['shop','상점'],['job','직업'],['map','지도'],['q','퀘스트'],['dq','일일퀘스트'],['en','강화'],['pet','펫'],['dg','던전'],['lb','막노동'],['cd','코드'],['ttl','칭호'],['bank','은행'],['auto','자동사냥'],['cfg','설정'],['adm','관리자'],['mp','멀티'],['ex','출석·PVP'],['more','길드·거래'],['pt','파티·레이드'],['inv','마왕전·재건'],['lg','전설던전'],['ch','크로니클'],['cs','캐시상점']];
+/* ---------- 월드 퀘스트 (서버 공유 보스) ---------- */
+const WQ={msg:'',d:null,busy:0},wqRe=()=>{if(menuOpen&&tab==='wq')show()},WQHP=8e5;
+function wqHtml(){const A=EX.api;let h='<h3>🌐 월드 퀘스트</h3>';if(!A)return h+'<p>서버에 연결되어야 합니다.</p>';
+ const d=WQ.d,p=d&&d.parts||{},n=Object.keys(p).length;
+ h+='<p>'+(WQ.msg||'')+'</p>';
+ if(d&&d.on)h+=row('👹 '+d.name,'HP '+F(Math.max(0,d.hp))+' / '+F(d.max))+row('👥 참가자',n+'명')+row('내 누적 피해',F((p[A.uid]||{}).d||0))+'<p><button data-a="w_atk">⚔️ 공격</button> <button data-a="w_ref">새로고침</button></p>';
+ else h+='<p>진행 중인 월드 퀘스트가 없습니다.</p><p><button data-a="w_join">참가(시작)</button> <button data-a="w_ref">새로고침</button></p>';
+ const rs=d&&d.res;if(rs&&rs.parts&&rs.parts[A.uid]&&(P.wqc||0)<rs.id)h+='<p>🎉 지난 월드 퀘스트 클리어! <button data-a="w_claim">보상 수령</button></p>';
+ if(d&&d.on&&!(p[A.uid]))h+='<p><small>공격하면 자동 참가됨</small></p>';
+ return h}
+async function wqAct(a){const A=EX.api;if(!A||WQ.busy)return;if(!P.nick){WQ.msg='회원가입 후 이용 가능';return wqRe()}
+ WQ.busy=1;const ref=A.doc(A.db,'meta','wq');
+ try{
+  if(a==='w_ref'){const s=await A.getDoc(ref);WQ.d=s.exists()?s.data():null;WQ.msg=''}
+  else if(a==='w_join'){await A.runTransaction(A.db,async tx=>{const s=await tx.get(ref),d=s.exists()?s.data():{};if(d.on)return;tx.set(ref,{on:true,id:Date.now(),name:'🌌 종말의 파멸군주',hp:WQHP,max:WQHP,parts:{},res:d.res||null})});const s=await A.getDoc(ref);WQ.d=s.data();WQ.msg='참가 완료! 공격해서 함께 싸우세요.'}
+  else if(a==='w_atk'){const dm=Math.floor(atk()*(1+Math.random()))||1;let out=null;
+   await A.runTransaction(A.db,async tx=>{const s=await tx.get(ref);if(!s.exists()||!s.data().on){out={off:1};return}const d=s.data(),p=d.parts||{};p[A.uid]={n:P.nick,d:((p[A.uid]||{}).d||0)+dm};d.hp-=dm;d.parts=p;
+    if(d.hp<=0){d.hp=0;d.on=false;d.res={id:d.id,parts:p,boss:d.name};out={kill:1}}tx.set(ref,d);out=out||{};out.d=d});
+   if(out.off){WQ.msg='진행 중인 월드 퀘스트가 없습니다.';WQ.d=null}
+   else{WQ.d=out.d;const ed=Math.max(1,Math.floor(5+Math.random()*16-dfn()/3));P.hp-=ed;let t='⚔️ '+F(dm)+' 피해! 👹 반격 '+F(ed)+' 피해';if(P.hp<=0){P.hp=P.mhp;t+=' (쓰러졌지만 즉시 회복)'}
+    if(out.kill)t+=' 🎉 파멸군주 처치! 보상 수령 가능';WQ.msg=t;say(t);save()}}
+  else if(a==='w_claim'){const s=await A.getDoc(ref),rs=s.exists()&&s.data().res;WQ.d=s.exists()?s.data():null;
+   if(!rs||!rs.parts[A.uid]||(P.wqc||0)>=rs.id)WQ.msg='수령할 보상이 없습니다.';
+   else{const p=rs.parts,tot=Object.values(p).reduce((x,y)=>x+y.d,0),my=p[A.uid].d,ra=tot>0?my/tot:0,g=Math.floor(5e4*ra)+1000,e=Math.floor(3e3*ra)+100;
+    P.gold+=g;P.exp+=e;P.wqc=rs.id;let top=Object.keys(p).sort((x,y)=>p[y].d-p[x].d)[0],t='📊 기여도 '+Math.round(ra*100)+'% → 💰+'+F(g)+'G ✨+'+F(e)+'EXP';
+    if(top===A.uid&&TT['세상을 구한 영웅']&&!P.titles.includes('세상을 구한 영웅')){P.titles.push('세상을 구한 영웅');t+=' 🎖️ 최고 기여자! 칭호 획득'}
+    levelUp();checkT();save();WQ.msg=t;say(t)}}
+ }catch(x){WQ.msg='❌ 처리 실패 ('+(x&&x.code||'오류')+')'}
+ WQ.busy=0;wqRe()}
+const TABS=[['st','상태'],['bag','가방'],['shop','상점'],['job','직업'],['map','지도'],['q','퀘스트'],['dq','일일퀘스트'],['en','강화'],['pet','펫'],['dg','던전'],['lb','막노동'],['cd','코드'],['ttl','칭호'],['bank','은행'],['auto','자동사냥'],['cfg','설정'],['adm','관리자'],['mp','멀티'],['ex','출석·PVP'],['more','길드·거래'],['pt','파티·레이드'],['inv','마왕전·재건'],['lg','전설던전'],['ch','크로니클'],['cs','캐시상점'],['wq','월드퀘스트']];
 let tab='st',resetArm=false;
 function toggle(t){if(!P.nick)return;if(menuOpen&&(!t||t===tab)){menuOpen=false;$('#menu').classList.remove('open');save();return}if(t){tab=t;menuOpen=true;$('#menu').classList.add('open');show()}}
 function openShop(){if(Math.hypot(pl.x,pl.z+6)<12)toggle('shop')}
@@ -1335,7 +1364,7 @@ function show(){
   if(tab==='inv')h=invHtml();
   if(tab==='lg')h=lgHtml();if(tab==='ch')h=chHtml();if(tab==='cs')h=csHtml();
   if(tab==='cfg')h+='<h3 style="margin-top:14px">데이터 가져오기 · 내보내기</h3><input type="file" accept=".json,.txt" multiple><p>'+ioMsg+'</p>'+found.map((c,i)=>'<div class="row"><span>'+clean(c.nickname||'캐릭터 '+(i+1))+' Lv.'+F(num(c.level,1))+'<br><small>'+clean(c.__file)+' · '+F(num(c.gold,0))+'G</small></span><button data-a="pick" data-i="'+i+'">가져오기</button></div>').join('')+'<p><button data-a="exp">현재 저장 데이터 보기</button></p><textarea id="io" readonly rows="4" style="width:100%;user-select:text;-webkit-user-select:text"></textarea>';
-  if(tab==='en')h=enHtml();if(tab==='pet')h=petHtml();if(tab==='dq')h=dqHtml();if(tab==='dg')h=dgHtml();if(tab==='lb')h=lbHtml();if(tab==='cd')h=cdHtml();
+  if(tab==='en')h=enHtml();if(tab==='pet')h=petHtml();if(tab==='dq')h=dqHtml();if(tab==='dg')h=dgHtml();if(tab==='lb')h=lbHtml();if(tab==='cd')h=cdHtml();if(tab==='wq')h=wqHtml();
  $('#body').innerHTML=h}
 $('#menu').onclick=e=>{if(e.target.id==='menu'){toggle();return}
  const b=e.target.closest('[data-t],[data-a]');if(!b)return;
@@ -1364,6 +1393,7 @@ $('#menu').onclick=e=>{if(e.target.id==='menu'){toggle();return}
   else if(a==='mpsend'){const v=($('#mpt')||{}).value?.trim();if(v&&STORE.remote){if(Date.now()-MP.last<2000)MP.msg='너무 빨리 보내고 있어요.';else{MP.last=Date.now();MP.msg='';STORE.remote.chatSend(v.slice(0,100)).catch(e=>{MP.msg='전송 실패: '+e.code;say(MP.msg);mpRender()})}}}
   else if(a==='mailsend'){const n=($('#mpn')||{}).value?.trim(),v=($('#mpm')||{}).value?.trim();if(n&&v&&STORE.remote){MP.msg='보내는 중...';STORE.remote.mailSend(n,v.slice(0,200)).then(()=>{MP.msg='우편을 보냈습니다.';mpRender()}).catch(e=>{MP.msg=e.message==='nouser'?'그런 닉네임이 없습니다.':'전송 실패';mpRender()})}else MP.msg='받는 사람과 내용을 입력하세요.'}
   else if(a.startsWith('n_'))nAct(a,id);
+  else if(a.startsWith('w_'))wqAct(a);
   else if(a.startsWith('x_'))exAct(a,id);
   else if(a.startsWith('y_'))moreAct(a,id);
   else if(a.startsWith('z_'))partyAct(a,id);
