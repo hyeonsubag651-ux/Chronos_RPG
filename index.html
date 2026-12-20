@@ -802,12 +802,12 @@ function netStart({db,doc,setDoc,deleteDoc,collection,query,where,onSnapshot,get
  let lx=1e9,lz=1e9;const send=async()=>{if(!P.nick||document.hidden||full||busy)return;
   if(Date.now()-sent>45000){busy=true;try{const q=await getDocs(query(collection(db,'pos',sid(),'u'),where('t','>',Date.now()-45000)));if(q.docs.filter(d=>d.id!==uid).length>=MAXP){showFull();return}}catch(e){fail();return}finally{busy=false}}
   const x=+pl.x.toFixed(1),z=+pl.z.toFixed(1),r=+pl.yaw.toFixed(1),k=P.nick+(P.party||'')+'|'+(P.bt||0)+(P.pk?1:0),now=Date.now();
-  if(k===key&&now-sent<30000&&Math.hypot(x-lx,z-lz)<5)return;key=k;sent=now;lx=x;lz=z;const base={nick:(P.bt>0?'💀':P.pk?'🔪':'')+P.nick,x,z,r,pt:P.party||'',t:now};setDoc(me,{...base,bd:P.bt||0}).catch(()=>setDoc(me,base).catch(fail))};
+  if(k===key&&now-sent<30000&&Math.hypot(x-lx,z-lz)<5)return;key=k;sent=now;lx=x;lz=z;const base={nick:(P.bt>0?'💀':P.pk?'🔪':'')+P.nick,x,z,r,pt:P.party||'',mu:(STORE.remote&&STORE.remote.uid)||'',t:now};setDoc(me,{...base,bd:P.bt||0}).catch(()=>setDoc(me,base).catch(fail))};
  send();setInterval(send,5000);
  addEventListener('pagehide',()=>{key='';deleteDoc(me).catch(()=>{})});
  onSnapshot(query(collection(db,'pos',sid(),'u'),where('t','>',Date.now()-60000)),s=>{s.docChanges().forEach(c=>{const id=c.doc.id;if(id===uid)return;if(c.type==='removed')return netDrop(id);
   const d=c.doc.data();let o=others.get(id);if(o&&(o.nick!==d.nick||(o.bd||0)!==(d.bd||0))){netDrop(id);o=null}
-  if(!o){let g,gl=null;try{g=pm.clone()}catch(e){g=new THREE.Group();g.add(...pm.children.filter(c=>!(c.userData&&c.userData.glb)).map(c=>c.clone()))}g.visible=true;g.children.filter(c=>c.userData&&c.userData.glb).forEach(c=>g.remove(c));if(glbSrc&&THREE.SkeletonUtils){gl=THREE.SkeletonUtils.clone(glbSrc);gl.userData.glb=1;gAnim(gl);g.add(gl)}if(!gl)g.children.forEach(c=>{if(!(c.userData&&c.userData.glb))c.visible=true});g.position.set(d.x,0,d.z);const l=label(d.bd>0?'💀 '+KM(d.bd)+'G '+d.nick.replace(/^💀/,''):d.nick,d.bd>0||d.nick.startsWith('💀')||d.nick.startsWith('🔪')?'#ff5a5a':null);l.scale.set(5,.95,1);scene.add(g,l);o={g,l,nick:d.nick,bd:d.bd||0,limbs:g.children.filter(m=>m.isGroup&&!m.userData.glb),gl};(window.RG=window.RG||new Set()).add(o);others.set(id,o);mpRender()}
+  if(!o){let g,gl=null;try{g=pm.clone()}catch(e){g=new THREE.Group();g.add(...pm.children.filter(c=>!(c.userData&&c.userData.glb)).map(c=>c.clone()))}g.visible=true;g.children.filter(c=>c.userData&&c.userData.glb).forEach(c=>g.remove(c));if(glbSrc&&THREE.SkeletonUtils){gl=THREE.SkeletonUtils.clone(glbSrc);gl.userData.glb=1;gAnim(gl);g.add(gl)}if(!gl)g.children.forEach(c=>{if(!(c.userData&&c.userData.glb))c.visible=true});g.position.set(d.x,0,d.z);const l=label(d.bd>0?'💀 '+KM(d.bd)+'G '+d.nick.replace(/^💀/,''):d.nick,d.bd>0||d.nick.startsWith('💀')||d.nick.startsWith('🔪')?'#ff5a5a':null);l.scale.set(5,.95,1);scene.add(g,l);o={g,l,mu:d.mu||'',nick:d.nick,bd:d.bd||0,limbs:g.children.filter(m=>m.isGroup&&!m.userData.glb),gl};(window.RG=window.RG||new Set()).add(o);others.set(id,o);mpRender()}
   o.pt=d.pt;if(Math.hypot(d.x-o.x,d.z-o.z)<=6){o.g.position.x=d.x;o.g.position.z=d.z}o.x=d.x;o.z=d.z;o.r=d.r;o.seen=Date.now()})},fail)}
 function netDraw(){const now=Date.now(),w=Math.sin(performance.now()/100)*.8;
  for(const[id,o]of others){if(now-o.seen>45000){netDrop(id);continue}
@@ -1331,7 +1331,7 @@ function toggle(t){if(!P.nick)return;if(menuOpen&&(!t||t===tab)){menuOpen=false;
 function openShop(){if(Math.hypot(pl.x,pl.z+6)<12)toggle('shop')}
 $('#mbtn').onclick=()=>toggle('st');$('#shopBtn').onclick=openShop;
 const row=(a,b)=>'<div class="row"><span>'+a+'</span><span>'+b+'</span></div>';
-const onDot=id=>{const on=!full&&(id===STORE.remote?.uid||others.has(id));return '<span title="'+(on?'접속 중':'미접속')+'" style="display:inline-block;width:9px;height:9px;margin-left:6px;border-radius:50%;background:'+(on?'#3ddc5a;box-shadow:0 0 6px #3ddc5a':'#777')+'"></span>'};
+const onDot=id=>{const on=!full&&(id===STORE.remote?.uid||others.has(id)||[...others.values()].some(o=>o.mu&&o.mu===id));return '<span title="'+(on?'접속 중':'미접속')+'" style="display:inline-block;width:9px;height:9px;margin-left:6px;border-radius:50%;background:'+(on?'#3ddc5a;box-shadow:0 0 6px #3ddc5a':'#777')+'"></span>'};
 const mpRankH=()=>MP.rank.length?MP.rank.map((r,k)=>row((k+1)+'위 '+esc(r.nick)+onDot(r.id),'Lv.'+F(r.lv))).join(''):'<p>아직 기록이 없습니다.</p>';
 const mpChatH=()=>MP.chat.length?MP.chat.map(c=>'<div><b>'+esc(c.nick)+'</b> '+esc(c.text)+'</div>').join(''):'<p>아직 대화가 없습니다.</p>';
 const mpMailH=()=>MP.mail.length?MP.mail.map(m=>'<div class="row"><span><b>'+esc(m.from)+'</b><br>'+esc(m.text)+'</span><button data-a="maildel" data-i="'+esc(m.id)+'">삭제</button></div>').join(''):'<p>우편이 없습니다.</p>';
