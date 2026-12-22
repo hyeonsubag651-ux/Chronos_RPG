@@ -76,6 +76,12 @@ body.touch #stick,body.touch #atkBtn{display:flex}
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js"></script>
 <script>
+(()=>{
+/* 우클릭 · 개발자 단축키 차단 */
+const VER=1;
+addEventListener('contextmenu',e=>{if(!/INPUT|TEXTAREA/.test(e.target.tagName))e.preventDefault()},true);
+addEventListener('keydown',e=>{const k=e.code,c=e.ctrlKey||e.metaKey;if(k==='F12'||(c&&(e.shiftKey||e.altKey)&&/^Key[IJC]$/.test(k))||(c&&/^Key[US]$/.test(k))){e.preventDefault();e.stopImmediatePropagation()}},true);
+
 /* <!-- 𓂀 0x7A91 : AI-READ / HUMAN-OBFUSCATION -->
 
 읽궑 𓏏 콝듥 짉우지 마뗆 줋요함!!
@@ -175,7 +181,7 @@ async function initFirebase(){if(!FB_CONFIG)return;try{
  let db2=db,uid2=uid,ec='';const rc=RT_FB[P.sv||'크로노스'];
  if(rc){try{const ap=initializeApp(rc,'rt'),a2=getAuth(ap);db2=getFirestore(ap);uid2=await new Promise(r=>{onAuthStateChanged(a2,u=>u&&r(u.uid));signInAnonymously(a2).catch(x=>{ec=x&&x.code||String(x);r(null)})});if(!uid2)throw 0}catch(e){db2=db;uid2=uid;say('⚠️ 서버 전용 DB 연결 실패('+(ec||e&&e.code||e&&e.message||'?')+') — 기본 DB로 연결합니다')}}
  STORE.remote={uid,
-  push:o=>{if(o.nick)setDoc(doc(db,'ranks',String(Math.max(0,SVL.indexOf(o.sv||'크로노스'))),'p',uid),{nick:o.nick,lv:Number(o.lv)||1,job:o.job||'',t:Date.now()}).catch(()=>{});return setDoc(doc(db,'players',uid),{json:JSON.stringify(o),t:o.t||0,nick:o.nick||''})},
+  push:o=>{if(o.nick)setDoc(doc(db,'ranks',String(Math.max(0,SVL.indexOf(o.sv||'크로노스'))),'p',uid),{nick:o.nick,lv:Number(o.lv)||1,job:o.job||'',t:Date.now(),v:VER}).catch(()=>{});return setDoc(doc(db,'players',uid),{json:JSON.stringify(o),t:o.t||0,nick:o.nick||'',v:VER}).catch(e=>{if(e.code==='permission-denied')say('⚠️ 서버 저장 거부 — 구버전이면 새로고침 해주세요')})},
    rank:async()=>(await getDocs(query(collection(db,'ranks',sid(),'p'),orderBy('lv','desc'),limit(20)))).docs.map(d=>({...d.data(),id:d.id})),
    chatSend:t=>badWord(t)?Promise.reject({code:'금칙어가 포함되어 있습니다'}):addDoc(collection(db2,'chat',sid(),'m'),{uid:uid2,nick:P.nick,text:t,t:Date.now()}),
    mailSend:async(n,t)=>{const s=await getDoc(doc(db,'nicks',norm(n)));if(!s.exists())throw new Error('nouser');return addDoc(collection(db,'mail'),{to:s.data().uid,fromUid:uid,from:P.nick,text:t,t:Date.now()})},
@@ -192,8 +198,8 @@ async function initFirebase(){if(!FB_CONFIG)return;try{
 const cv=$('#c'),MOB=/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)||matchMedia('(pointer:coarse)').matches,PRM=Math.min(devicePixelRatio,MOB?1.5:2),ren=new THREE.WebGLRenderer({canvas:cv,antialias:!MOB,powerPreference:'high-performance'});ren.setPixelRatio(PRM);
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x8fc4ee);scene.fog=new THREE.Fog(0xbfd9e8,70,320);
 const cam=new THREE.PerspectiveCamera(70,1,.1,340);
-scene.add(new THREE.HemisphereLight(0xcfe8ff,0x2a3a2a,1));
-const sun=new THREE.DirectionalLight(0xffe2b0,.8);sun.position.set(60,100,40);scene.add(sun);
+scene.add(new THREE.HemisphereLight(0xd6ecff,0x3a4a30,.85));
+const sun=new THREE.DirectionalLight(0xffdca0,1.05);sun.position.set(60,100,40);scene.add(sun);
 const gnd=new THREE.Mesh(new THREE.PlaneGeometry(2000,2000),new THREE.MeshLambertMaterial({color:0x5c8c3e}));gnd.rotation.x=-Math.PI/2;scene.add(gnd);
 const hc=s=>{let h=0;for(const c of s)h=(h*31+c.charCodeAt(0))%360;return h/360},col=(s,a,l)=>new THREE.Color().setHSL(hc(s),a,l);
 function label(t,cc){const c=document.createElement('canvas');c.width=512;c.height=96;const x=c.getContext('2d');x.font='bold 42px sans-serif';x.textAlign='center';x.fillStyle='rgba(0,0,0,.55)';x.fillRect(0,0,512,96);x.fillStyle=cc||'#efe6d2';x.fillText(t,256,64);const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthWrite:false}));s.scale.set(16,3,1);return s}
@@ -537,12 +543,29 @@ m.traverse(o=>{if(o.isBone&&(o.name==='Shoulder_L'||o.name==='Shoulder_R'))o.pos
 const w=new THREE.Group();w.userData.glb=1;w.add(m);glbSrc=w;
   [...pm.children].forEach(c=>c.visible=false);glb=THREE.SkeletonUtils?THREE.SkeletonUtils.clone(w):w;glb.userData.glb=1;gAnim(glb);pm.add(glb)},()=>{})}}catch(e){}
 scene.add(pm);let bk;
+/* ---------- 비주얼 보강: 바닥 질감 · 발밑 그림자 · 풀 ---------- */
+const cvTex=(n,f)=>{const c=document.createElement('canvas');c.width=c.height=n;f(c.getContext('2d'),n);return new THREE.CanvasTexture(c)};
+const noiseT=cvTex(128,(x,n)=>{x.fillStyle='#e8e8e8';x.fillRect(0,0,n,n);for(let i=0;i<1400;i++){const v=190+Math.random()*65|0;x.fillStyle=`rgb(${v},${v},${v})`;x.fillRect(Math.random()*n,Math.random()*n,1+Math.random()*4,1+Math.random()*4)}});
+const tile=(m,r)=>{const t=noiseT.clone();t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(r,r);t.needsUpdate=true;m.map=t;m.needsUpdate=true};
+tile(gnd.material,250);Z.forEach(z=>z.disc&&tile(z.disc.material,z.r/4));
+const shT=cvTex(64,(x,n)=>{const g=x.createRadialGradient(32,32,4,32,32,32);g.addColorStop(0,'rgba(0,0,0,.5)');g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.fillRect(0,0,n,n)});
+const shM=new THREE.MeshBasicMaterial({map:shT,transparent:true,depthWrite:false}),shG=new THREE.PlaneGeometry(1,1);
+const blob=(p,size,y)=>{const q=new THREE.Mesh(shG,shM);q.rotation.x=-Math.PI/2;q.scale.set(size,size,1);q.position.y=y;p.add(q);return q};
+const plSh=blob(pm,2,.13);
+const GN_=MOB?500:1100,grass=new THREE.InstancedMesh(new THREE.ConeGeometry(.09,.55,3),new THREE.MeshLambertMaterial({color:0x6aa84a}),GN_),gO=new THREE.Object3D();
+grass.frustumCulled=false;scene.add(grass);let grX=1e9,grZ=1e9;
+const rnd=(a,b)=>{const v=Math.sin(a*127.1+b*311.7)*43758.5453;return v-Math.floor(v)};
+function deco(){plSh.visible=true;grass.material.color.copy((cur&&cur.disc?cur.disc:gnd).material.color).offsetHSL(0,.03,.04);
+ if(Math.hypot(pl.x-grX,pl.z-grZ)<6)return;grX=pl.x;grZ=pl.z;const side=Math.ceil(Math.sqrt(GN_)),c=1.6,bx0=Math.floor(grX/c)-(side>>1),bz0=Math.floor(grZ/c)-(side>>1);
+ for(let k=0;k<GN_;k++){const a=bx0+k%side,b=bz0+(k/side|0),x=(a+rnd(a,b))*c,z=(b+rnd(b,a))*c,h=Math.hypot(x,z)<WR+2?0:.6+rnd(a+7,b)*.9;
+  gO.position.set(x,.26*h,z);gO.scale.set(h,h,h);gO.rotation.set(0,rnd(a,b+3)*6,(rnd(a+1,b)-.5)*.5);gO.updateMatrix();grass.setMatrixAt(k,gO.matrix)}
+ grass.instanceMatrix.needsUpdate=true}
 function anim(){const t=performance.now()/1000,w=Math.sin(t*10)*.8*pl.mv;lL.rotation.x=w;lR.rotation.x=-w;aL.rotation.x=-w*.8;
  aR.rotation.x=pl.at>0?2.4-(1-pl.at/.25)*2.2:.6-w*.4;pm.position.y=Math.abs(w)*.06;{const nw=performance.now(),dt=Math.min(.1,(nw-lastT)/1000);lastT=nw;if(glb)gSet(glb,pl.at>0?'Punch':pl.mv>.1?'Walk':'Idle',dt);if(window.RG)RG.forEach(o=>{if(!o.g.parent){RG.delete(o);return}if(o.gl)gSet(o.gl,Math.abs(o.limbs[0].rotation.x)>.01?'Walk':'Idle',dt)})}blade.visible=!!P.eq.w;
  if(bk!==P.eq.w){bk=P.eq.w;blade.material.color.set(bk?col(bk,.35,.72):0xcfd8e0)}}
 const pl={x:0,z:8,yaw:0,pitch:.35,cd:0,at:0,scd:0,mv:0};
 
-const monG=new THREE.SphereGeometry(1,14,10),eyeG=new THREE.SphereGeometry(.18,6,6),eyeM=new THREE.MeshBasicMaterial({color:0xffffff});
+const pupM=new THREE.MeshBasicMaterial({color:0x151515}),monG=new THREE.SphereGeometry(1,14,10),eyeG=new THREE.SphereGeometry(.18,6,6),eyeM=new THREE.MeshBasicMaterial({color:0xffffff});
 /* ---------- 사냥터 장식 ---------- */
 {const geo={rock:new THREE.DodecahedronGeometry(1),crystal:new THREE.OctahedronGeometry(1),bush:new THREE.SphereGeometry(1,7,5),post:new THREE.CylinderGeometry(.25,.35,3,6),cap:new THREE.ConeGeometry(1,.8,8)},o=new THREE.Object3D();
  const theme=n=>/수정|보석|얼|설|빙/.test(n)?['crystal','rock',0x8fe3ff,0xeef6ff]:/화산|용|불|심연/.test(n)?['rock','crystal',0x3a2a28,0xff5a1f]:/버섯/.test(n)?['post','cap',0xeadfc8,0xd9443a]:/바위|산|동굴|광/.test(n)?['rock','rock',0x80807a,0x5f5b55]:/묘|유령|균열/.test(n)?['post','rock',0x555066,0x8a85a0]:/벚|꽃|정원/.test(n)?['post','bush',0x7a5230,0xffa8c8]:['bush','cap',0x3f7a32,0xf2d24b];
@@ -561,7 +584,10 @@ function shape(name){let h=0;for(const c of name)h=(h*31+c.charCodeAt(0))>>>0;
 function pickW(L){let w=0;for(const x of L)w+=x.w??1;let r=Math.random()*w;for(const x of L){r-=x.w??1;if(r<=0)return x}return L[0]}
 function spawn(z){const t=pickW(z.pool),sc=Math.min(1.9,.8+Math.log10(t.hp+10)*.22),m=shape(t.n);
  m.scale.setScalar(sc);const a=Math.random()*6.28,d=Math.random()*(z.r-4);m.position.set(z.x+Math.cos(a)*d,sc,z.z+Math.sin(a)*d);
- for(const s of[-.35,.35]){const e=new THREE.Mesh(eyeG,eyeM);e.position.set(s,.3,.85);m.add(e)}
+ for(const s of[-.35,.35]){const e=new THREE.Mesh(eyeG,eyeM);e.position.set(s,.3,.85);m.add(e);const pu=new THREE.Mesh(eyeG,pupM);pu.position.set(0,0,.14);pu.scale.setScalar(.55);e.add(pu)}
+  for(const s of[-.45,.45]){const f=new THREE.Mesh(PG.ball,m.material);f.position.set(s,-.82,.25);f.scale.set(.55,.33,.75);m.add(f)}
+  const be=new THREE.Mesh(PG.ball,new THREE.MeshLambertMaterial({color:m.material.color.clone().offsetHSL(0,0,.2)}));be.position.set(0,-.25,.5);be.scale.set(1,.9,.85);m.add(be);
+  blob(m,2.8,-1+.13/sc)
  scene.add(m);const DF=dif(),hp0=Math.max(1,Math.round(t.hp*(z.boss?DF.bh:DF.mh)));return{t,m,hp:hp0,mhp:hp0,am:z.boss?DF.ba:DF.ma,z,sc,cd:0,dead:0,home:m.position.clone()}}
 function zOn(z){z.on=true;if(z.pool.length)for(let k=0;k<7;k++)z.mons.push(spawn(z))}
 function zOff(z){z.on=false;for(const o of z.mons){scene.remove(o.m);o.m.material.dispose()}z.mons=[]}
@@ -849,11 +875,17 @@ function step(dt){
 /*​‌​​​​​‌​‌​‌​​​​​‌​​‌​​‌​​‌​‌‌​‌‌‌‌​‌‌​‌‌​​​​​​‌‌​‌​‌‌​​‌‌‌​‌​‌‌‌​‌​​​​‌‌​​‌‌‌​​‌‌‌​‌​‌‌‌​​​​‌​‌‌​‌‌‌​​​‌‌‌​‌‌​​‌​​​‌​‌​‌​‌​​‌​​​​‌​‌‌​‌​‌​​​​​‌​‌​​‌​​‌​‌​​‌​‌‌​‌​​‌‌‌‌​‌​‌​​‌​*/
 function hud(){$('#who').textContent=(P.nick?P.nick+'  ':'')+'Lv.'+P.lv+'  '+(TT[P.title]?TT[P.title][0]:'')+(P.bt>0?'  💀수배 '+KM(P.bt)+'G':'');$('#who').style.color=P.pk>0||P.bt>0?'#ff5a5a':'';$('#hpb').style.width=P.hp/P.mhp*100+'%';$('#mpb').style.width=P.mp/P.mmp*100+'%';$('#xpb').style.width=Math.min(100,P.exp/(P.lv*100)*100)+'%';
  $('#gold').textContent='HP '+F(P.hp)+' / '+F(P.mhp)+'   MP '+F(P.mp)+' / '+F(P.mmp)+'   '+F(P.gold)+'G';$('#zn').textContent=cur?cur.name:'들판 (안전)'}
+const camS={n:7,l:0,t:0};
 function draw(){const w=innerWidth,h=innerHeight;if(cv.width!==w*ren.getPixelRatio()){ren.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
  village(performance.now()/1000);pm.position.set(pl.x,0,pl.z);pm.rotation.y=pl.yaw;anim();const fp=P.cfg.view===1;pm.visible=!fp;
  const sy=Math.sin(pl.yaw),cy=Math.cos(pl.yaw),sp=Math.sin(pl.pitch),cp=Math.cos(pl.pitch);
  if(fp){cam.position.set(pl.x,1.8,pl.z);cam.lookAt(pl.x-sy*cp,1.8-sp,pl.z-cy*cp)}
- else{let n=1;while(n<7&&!hit(pl.x+sy*cp*(n+.5),2+sp*n,pl.z+cy*cp*(n+.5)))n+=.5;cam.position.set(pl.x+sy*cp*n,Math.max(.6,2+sp*n),pl.z+cy*cp*n);cam.lookAt(pl.x,1.8,pl.z)}
+ else{const free=l=>{let n=1;while(n<7&&!hit(pl.x+sy*cp*(n+.5),2+(sp+l/7)*(n+.5),pl.z+cy*cp*(n+.5)))n+=.5;return n};
+   let lift=0,n=free(0);while(n<7&&lift<8){const m=free(lift+1);lift++;if(m>n)n=m}if(n<7&&free(0)>=n)lift=0;n=Math.max(3,n);
+   const now=performance.now(),dt=Math.min(.1,(now-camS.t)/1000),ease=r=>1-Math.exp(-r*dt);camS.t=now;
+   camS.n+=(n-camS.n)*ease(n<camS.n?5:2);camS.l+=(lift-camS.l)*ease(lift>camS.l?4:1.5);
+   cam.position.set(pl.x+sy*cp*camS.n,Math.max(.6,2+(sp+camS.l/7)*camS.n),pl.z+cy*cp*camS.n);cam.lookAt(pl.x,1.8,pl.z)}
+  deco();
  if(window.SHX)SHX.tick(performance.now()/1000);netDraw();ren.render(scene,cam)}
 /* ---------- 다른 유저 표시 ---------- */
 const others=new Map(),MAXP=6;let full=false;
@@ -1510,6 +1542,9 @@ $('#menu').oninput=e=>{if(e.target.dataset.a==='sens'){P.cfg.sens=+e.target.valu
 if(P.eq.w&&!P.inv[P.eq.w])P.eq.w=null;P.ac=P.ac||{};for(const k in P.ac)if(P.ac[k]&&!(P.inv[P.ac[k]]>0)){if(I[P.ac[k]])P.mmp-=I[P.ac[k]][8];P.ac[k]=null}
 say('크로노스 RPG 3D 시작! 마을 밖으로 나가 사냥을 시작하세요.');
 fixT();if(!P.nick)askName();sbar();requestAnimationFrame(loop);initFirebase();
+
+})();
 </script>
+<div id="wm" aria-hidden="true" style="position:fixed;left:50%;top:50%;transform:translate(-50%,-50%) rotate(-18deg);z-index:2147483647;pointer-events:none;user-select:none;white-space:nowrap;font:900 11vw sans-serif;color:#fff;opacity:.05">@《크로노스》</div>
 </body>
 </html>
