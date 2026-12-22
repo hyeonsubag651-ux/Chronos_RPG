@@ -64,7 +64,7 @@ body.touch #stick,body.touch #atkBtn{display:flex}
 <button id="mbtn">메뉴</button>
 <div id="tgt"></div>
 <div id="log"></div>
-<div id="chat"><div id="chH"><span id="chN">💬 채팅</span><button id="chT" title="접기/펼치기">−</button></div><div id="chM"></div><div id="chI"><input id="chIn" maxlength="100" placeholder="메시지 입력 (Enter)" autocomplete="off"><button id="chS">전송</button></div></div>
+<div id="chat"><div id="chH"><span id="chN">💬 채팅</span><button id="chB" title="차단 목록">🚫</button><button id="chT" title="접기/펼치기">−</button></div><div id="chM"></div><div id="chI"><input id="chIn" maxlength="100" placeholder="메시지 입력 (Enter)" autocomplete="off"><button id="chS">전송</button></div></div>
 <button id="shopBtn">상점 열기</button>
 <div id="stick"><div id="knob"></div></div>
 <div id="atkBtn">공격</div>
@@ -993,7 +993,7 @@ async function partyAct(a,id){const v=k=>($('#'+k)?.value||'').trim(),A=EX.api;P
  }catch(e){PT.msg='실패: '+(e.code||e.message)}
  if(menuOpen&&tab==='pt')show()}
 
-const BW=["ㅅㅂ", "시발", "씨발", "현7ㅓ", "현거", "현질", "현질거래"],badWord=t=>{const n=String(t).toLowerCase().replace(/[\s\u200b-\u200d\ufeff]+/g,'');return BW.some(x=>n.includes(x))};
+const BW=["ㅅㅂ","시발","씨발","현7ㅓ","현거","현질","현질거래","애미","느그","느금마","게임개같","게임벌레","게임좆","좆","병신","ㅂㅅ","지랄","ㅈㄹ","개새끼","섹스","강간","성폭행","집주소","어디살","어디사니","어디사냐","현실에서만날","현실에서보자","같이잘래","겉이잘래","모텔","전화번호","카톡아이디","사진보내","어느학교","번호줘","중국만세","대일본만세","나치만세","대일본제국찬양","일본제국만세","히틀러","한국좆","김치중국꺼","김치중국거"],BWL=/(^|\s)라인(?!업)/,BWR=[/어디삼(?!겹|거리|성|계)/,/만나자(?!마자)/],BWX=/(^|\s)(자지|보지)(?!\s*(마|말|않|못))($|[\s?!.~ㅋㅎ]|를|가|는|도)/,BW2=["자살","자해"],badWord=t=>{const r=String(t).toLowerCase().replace(/[\u200b-\u200d\ufeff]+/g,''),n=r.replace(/\s+/g,'');return BW.some(x=>n.includes(x))||BW2.some(x=>r.includes(x))||BWR.some(x=>x.test(n))||BWX.test(r)||BWL.test(r)};
 /* ---------- 마왕 침공전 · 왕국 재건 (서버 전체) ---------- */
 const WS={msg:'',inv:null,reb:null},RBS=[['🚪 성문 복구',3000],['🏪 시장 재건',15000],['⛪ 신전 복원',50000],['🏰 왕성 재건',150000]],wb=(a,t)=>'<button data-a="w_'+a+'">'+t+'</button>';
 function invHtml(){let h='<p>'+WS.msg+'</p><h3>👑 마왕 침공전 (서버 전체 레이드)</h3>',r=WS.inv;
@@ -1333,12 +1333,27 @@ $('#mbtn').onclick=()=>toggle('st');$('#shopBtn').onclick=openShop;
 const row=(a,b)=>'<div class="row"><span>'+a+'</span><span>'+b+'</span></div>';
 const onDot=id=>{const on=!full&&(id===STORE.remote?.uid||others.has(id)||[...others.values()].some(o=>o.mu&&o.mu===id));return '<span title="'+(on?'접속 중':'미접속')+'" style="display:inline-block;width:9px;height:9px;margin-left:6px;border-radius:50%;background:'+(on?'#3ddc5a;box-shadow:0 0 6px #3ddc5a':'#777')+'"></span>'};
 const mpRankH=()=>MP.rank.length?MP.rank.map((r,k)=>row((k+1)+'위 '+esc(r.nick)+onDot(r.id),'Lv.'+F(r.lv))).join(''):'<p>아직 기록이 없습니다.</p>';
-const mpChatH=()=>MP.chat.length?MP.chat.map(c=>'<div><b>'+esc(c.nick)+'</b> '+esc(c.text)+'</div>').join(''):'<p>아직 대화가 없습니다.</p>';
+const mpChatH=()=>visChat().length?visChat().map(c=>'<div><b>'+esc(c.nick)+'</b> '+esc(c.text)+'</div>').join(''):'<p>아직 대화가 없습니다.</p>';
 const mpMailH=()=>MP.mail.length?MP.mail.map(m=>'<div class="row"><span><b>'+esc(m.from)+'</b><br>'+esc(m.text)+'</span><button data-a="maildel" data-i="'+esc(m.id)+'">삭제</button></div>').join(''):'<p>우편이 없습니다.</p>';
 /* ---------- 화면 채팅창 ---------- */
+/* ---------- 채팅 신고·차단 ---------- */
+let repLast=0;
+function blkList(){try{return JSON.parse(localStorage.getItem('chr_block'))||[]}catch(e){return window.blkMem||[]}}
+function blkSave(a){window.blkMem=a;try{localStorage.setItem('chr_block',JSON.stringify(a))}catch(e){}chatRender();mpRender()}
+function visChat(){const b=blkList();return MP.chat.filter(c=>!b.some(x=>x.uid===c.uid))}
+function chPanel(title,btns){let p=$('#chP');if(!p){p=document.createElement('div');p.id='chP';p.style.cssText='background:rgba(0,0,0,.85);padding:6px;max-height:150px;overflow-y:auto';$('#chat').appendChild(p)}
+ p.innerHTML='';const t=document.createElement('div');t.textContent=title;p.appendChild(t);
+ btns.concat([['닫기',()=>{}]]).forEach(([n,f])=>{const b=document.createElement('button');b.textContent=n;b.style.cssText='margin:4px 4px 0 0;padding:6px 10px';b.onclick=e=>{e.stopPropagation();p.remove();f()};p.appendChild(b)})}
+function chReport(c){if(Date.now()-repLast<30000){say('신고는 30초에 한 번만 할 수 있어요.');return}
+ if(!STORE.remote)return;repLast=Date.now();
+ STORE.remote.mailSend(CREATOR,('[신고] '+(P.sv||'크로노스')+' / '+c.nick+' ('+c.uid+'): '+c.text).slice(0,200)).then(()=>say('신고했어요.')).catch(()=>{repLast=0;say('신고 전송 실패')})}
+document.addEventListener('click',e=>{
+ if(e.target.closest('#chB')){const a=blkList();chPanel(a.length?'차단 목록 (누르면 해제)':'차단한 유저가 없어요.',a.map(x=>[x.nick+' 해제',()=>blkSave(blkList().filter(y=>y.uid!==x.uid))]));return}
+ const d=e.target.closest('#chM div[data-i]');if(!d)return;const c=visChat()[d.dataset.i];if(!c||c.nick===P.nick)return;
+ chPanel(c.nick+': '+c.text,[['신고',()=>chReport(c)],['차단',()=>blkSave(blkList().concat({uid:c.uid,nick:c.nick}))]])},true);
 function chatRender(){const m=$('#chM');if(!m)return;const n=$('#chN');if(n)n.textContent='💬 '+(P.sv||'크로노스');
  const near=m.scrollHeight-m.scrollTop-m.clientHeight<40;
- m.innerHTML=!STORE.remote?'<div><i>서버에 연결되어 있지 않습니다.</i></div>':MP.chat.length?MP.chat.map(c=>'<div'+(c.nick===P.nick?' class="me"':'')+'><b>'+esc(c.nick)+'</b> '+esc(c.text)+'</div>').join(''):'<div><i>아직 대화가 없습니다.</i></div>';
+ m.innerHTML=!STORE.remote?'<div><i>서버에 연결되어 있지 않습니다.</i></div>':visChat().length?visChat().map((c,i)=>'<div data-i="'+i+'"'+(c.nick===P.nick?' class="me"':'')+'><b>'+esc(c.nick)+'</b> '+esc(c.text)+'</div>').join(''):'<div><i>아직 대화가 없습니다.</i></div>';
  if(near)m.scrollTop=m.scrollHeight}
 function chatSendUI(){const i=$('#chIn'),v=i.value.trim();if(!v)return;
  if(!STORE.remote){say('서버에 연결되어 있지 않습니다.');return}
