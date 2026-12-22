@@ -536,7 +536,7 @@ if(!hitScale){document.body.innerHTML='<div style="position:fixed;inset:0;backgr
 async function syncMeta(){try{const r=await fetch(DOC+'meta/switch?key='+FB_CONFIG.apiKey,{cache:'no-store',headers:window.__ac?{'X-Firebase-AppCheck':(await window.__ac()).token}:{}});if(!r.ok)return;const off=(await r.json()).fields?.off?.booleanValue;let d=document.getElementById('sw');if(off&&!d){d=document.createElement('div');d.id='sw';d.textContent='🔧 점검 중입니다';d.style.cssText='position:fixed;inset:0;z-index:99999;background:#000;color:#fff;display:flex;align-items:center;justify-content:center;font-size:24px';document.body.appendChild(d)}else if(!off)d?.remove()}catch(e){}}
 syncMeta();setInterval(syncMeta,120000);addEventListener('ac',syncMeta);
 /*​‌​​​​​‌​‌​‌​​​​​‌​​‌​​‌​​‌​‌‌​‌‌‌‌​‌‌​‌‌​​​​​​‌‌​‌​‌‌​​‌‌‌​‌​‌‌‌​‌​​​​‌‌​​‌‌‌​​‌‌‌​‌​‌‌‌​​​​‌​‌‌​‌‌‌​​​‌‌‌​‌‌​​‌​​​‌​‌​‌​‌​​‌​​​​‌​‌‌​‌​‌​​​​​‌​‌​​‌​​‌​‌​​‌​‌‌​‌​​‌‌‌‌​‌​‌​​‌​*/
-function village(t){blades.rotation.z=t*.7;folk.forEach((g,i)=>g.position.y=Math.abs(Math.sin(t*2+i))*.08)}
+function village(t){window.__kim&&__kim();blades.rotation.z=t*.7;folk.forEach((g,i)=>g.position.y=Math.abs(Math.sin(t*2+i))*.08)}
 const local=(b,x,z)=>{const c=Math.cos(b.r),s=Math.sin(b.r),dx=x-b.x,dz=z-b.z;return[dx*c-dz*s,dx*s+dz*c,c,s]};
 function solid(){for(const b of walls){let[x,z,c,s]=local(b,pl.x,pl.z);if(Math.abs(x)<b.w&&Math.abs(z)<b.d){if(b.w-Math.abs(x)<b.d-Math.abs(z))x=Math.sign(x||1)*b.w;else z=Math.sign(z||1)*b.d;pl.x=b.x+x*c+z*s;pl.z=b.z-x*s+z*c}}
  const r=Math.hypot(pl.x,pl.z);if(Math.abs(r-WR)<1.2&&Math.min(Math.abs(pl.x),Math.abs(pl.z))>4.5){const k=(r<WR?WR-1.2:WR+1.2)/r;pl.x*=k;pl.z*=k}}
@@ -625,7 +625,7 @@ function kill(o){const t=Object.assign({},o.t,{e:o.t.e*dif().r/100,g:o.t.g*dif()
  const q=Q[P.q];if(q){P.qk++;if(P.qk>=q[2]){P.exp+=q[3];P.gold+=q[4];say('📜 퀘스트 완료: '+q[0]+'  EXP +'+F(q[3])+'  +'+F(q[4])+'G');P.q++;P.qk=0}}
  o.dead=o.z.boss?60:10;o.m.visible=false;P.kills++;dqKill(o.t.n);lgDrop(o);chDrop(o);if(o.z.boss&&!P.db.includes(o.z.bid))P.db.push(o.z.bid);if(P.hp<=1)P.wonWithOneHp=true;levelUp();checkT();save()}
 function die(){P.gold=Math.floor(P.gold*.9);P.hp=P.mhp;P.mp=P.mmp;pl.x=0;pl.z=8;say('💀 쓰러졌습니다. 골드 일부를 잃고 마을에서 회복했습니다.');save()}
-function doAtk(){if(pl.cd>0||menuOpen||arr)return;pl.cd=.5;let b=null,bd=4.8;
+function doAtk(){if(pl.cd>0||menuOpen||arr)return;pl.cd=.5;if(witHit())return;let b=null,bd=4.8;
  for(const z of Z)if(z.on)for(const o of z.mons)if(!o.dead){const d=Math.hypot(o.m.position.x-pl.x,o.m.position.z-pl.z);if(d<bd){bd=d;b=o}}
  pl.at=.25;if(!b){pvp(1,4.8);return}
  const a=atk(),cr=Math.random()<.15;dmg(b,R(Math.max(1,a-3),a+5)*(cr?2:1),cr)}
@@ -793,28 +793,49 @@ LIM.forEach(x=>I[x[0]]=[x[1],'w',0,0,x[4]]);
 const CANON=[["👴 마을이장","초보자마을",["어서 오게나, 모험가여...","이 마을에는 몬스터가 많다네.. 몬스터를 처리해줄 수 있겠나..?"]],["🧓 수상한 노인","초보자마을",["허허... 자네, 잠시 이리 와보게.","자네는 시간이란 것이 무엇이라고 생각하나?","시간은 누구에게나 공평하게 흐르는 것 같지만...","때로는 시간이 멈추기도 하고, 되돌아가기도 하지.","......","아직은 자네가 알 필요가 없겠구먼.","언젠가 때가 되면 모든 것을 알게 될 걸세."]],["🧙 떠돌이 약초상","초보자마을",["허허... 이 마을에는 약초가 꽤 많이 자란다네.","하지만 요즘 몬스터들이 약초를 망가뜨리고 있어.","혹시 내 부탁을 들어주겠나?"]],["🏰 후작","왕도",["자네가 모험가인가?","왕국에 심상치 않은 움직임이 일어나고 있네.","누군가 왕을 몰아내고 왕국의 정권을 빼앗으려 하고 있지.","나는 이 쿠데타를 막고 싶네.","하지만... 믿을 수 있는 사람이 많지 않군.","요즘.. 병사 20명하고.. 내가 믿는.. 하렌 기사가 이상하단 말일세.. 뭔가 분주하달까..\n\n","그러니..! 자네가 한번 확인해줘보게!!!!!"]],["🧓 해무 노인","에오니아항구",["어서 오게, 모험가. 이 안개는 3년 전 그날부터 걷힌 적이 없지.","자네가 오기 전에도 누군가 이 항구에 왔었어. 낯선 옷을 입은… 시간의 방랑자라고 했던가.","사실 이 항구는 매일 같은 하루를 반복하고 있었네. 자네가 문어왕을 쓰러뜨린 날 처음으로 내일이 왔지."]],["👧 해안의 소녀 리아","에오니아항구",["진주를 모으고 있어요. 새벽빛을 가장 잘 담는 건 여명의 진주예요!","숲 쪽에서 이상한 노랫소리가 들려요. 어른들은 못 듣는다고 하는데…","저, 사실 3년 전 기억이 없어요. 그런데 당신 얼굴은 어쩐지 낯익어요."]],["⚙️ 태엽 장인 코그","에오니아항구",["클로키아의 톱니는 멈춘 적이 없어. 멈추면 도시가 사라지거든.","마스터 기어가 부서진 뒤에도 도시는 돌아간다. 이건 기계가 아니라 '약속'이 돌리는 거야.","도시의 설계도 맨 아래 서명을 봤어. '에온'. 그가 이 모든 걸 만들었더군."]],["🌟 별빛 사제 세라핀","에오니아항구",["호수의 별은 누군가의 기억이에요. 하나하나 다른 이야기를 품고 있죠.","당신의 별을 찾았어요. 아주 오래전부터 이곳에서 빛나고 있었답니다.","모든 이야기는 결국 하나의 별로 모여요. 그 별의 이름은… 크로노스."]],["📚 망각의 기록관 오블리","에오니아항구",["나는 잊힌 것들을 기록한다. 잊힌 것도 존재했던 것이니까.","본편의 기록 하나가 이곳에 있네. '시간을 되돌리려는 자, 대가를 치른다' — 누가 썼는지는 지워졌지.","마지막 장은 비어 있어. 그건 자네가 쓸 몫이야."]]],seen={};
 CANON.forEach(([name,area,lines])=>{const i=NPC.length,k=seen[area]=(seen[area]||0)+1,H=Z.find(q=>q.id===area)||Z[0],home=H===Z[0];const x=home?[-8,8,-13,13][k%4]:H.x-9+k*3,y=home?18+k:H.z+H.r*.6;
  const g=grp(x,y,0);C(.35,.65,1.5,6,0x6d5a8c,0,.85,0,g);put(new THREE.SphereGeometry(.38,7,5),M(0xf0cfa8),0,1.95,0,g);folk.push(g);NPC.push([name,lines.join('<br>')]);const l=label(name);l.scale.set(5,.95,1);l.position.set(x,3.3,y);scene.add(l)});
+/* 추가 NPC */
+const GLITCH=["\"넌, 그걸 아니?\"", "\"이 세상은 게임이야. 우린 데이터 쪼가리일 뿐이고. 난 이 사실을 발견했어.. 하지만 다른 사람들은 내 말을 안 믿ㅇ....ㅓㅓㅓㅓㅓㅓㅓㅓㅓㅓㅓㅓㅓ\"", "\"[오류] 시스템 데이터의 이상을 발견하여 오류를 삭제 하였습니다.\"", "\"안녕, 빈가워! 날씨가 참 밝네!\""];let gStep=0;
+[['❓ 수상한 주민','glitch','',-24,40,0x3f8f8a],['😠 억울한 주민','text',"\"게임 베끼지마..\"\n\"게임 베끼지마..\"\n\"게임 베끼지마..\"\n\"게임 베끼지마..\"\n\"게임 베끼지마..\"\n\"게임 베끼지마..\"\n\"게임 베끼지마..\"\n\"게임 베끼지마..\"\n\"게임 베끼지마..\"\n\"게임 베끼지마..\"\n\"게임 베끼지마..\"\n\"게임 베끼지마..\"\n\"게임 베끼지마..\"\n\"게임 베끼지마..\"\n\"게임 베끼지마..\"\n\"게임 베끼지마..\"\n\"게임 베끼지마..\"\n\"게임 베끼지마..\"\n\"게임 베끼지마..\"\n\"게임 베끼지마..\"\n\"게임 베끼지마..\"\n\"게임 베끼지마..\"\n\"게임 베끼지마..\"\n\"게임 베끼지마..\"\n\"게임 베끼지마..\"",'토끼사냥터',0,0xb5483a],['⏳ 크로노스교 신도','text',"\"크로노스교의 위대한 우리의 신..! 크로노스님을 떠 받듭니다.. 히힣...\"\n\"이 땅에 계시는 거룩한 크로노스시여\n저희에게 오늘도 일용한 양식을 주셔서 감사하며 저희는 크로노스님을 배신하지 않고 떠 받어 모십니다.\n\n크로노스님은 너무나도 위대한 신이오며\n섀로우스에게 배신을 당하여 아픈 고통을 견뎌내시며 섀로우스를 줘 패리.\n크로노스님을 밎지 않는자. 처단하리라.\n그러므로\n\n오늘부터 지지 관계에서 벗어나\n크로노스님과(과) 나는 한 몸으로 일체가 되오니\n크로노스님에 대한 공격은 나에 대한 공격으로 간주하오다.\n세상에 70억 명의 크로노스님 팬이 있다면, 나는 그들 중 한 명일 것이다.\n세상에 1억 명의 크로노스님 팬이 있다면, 나 또한 그들 중 한 명일 것이다.\n세상에 천만 명의 크로노스님 팬이 있다면, 나는 여전히 그들 중 한 명일 것이다.\n\n세상에 백 명의 크로노스님 팬이 있다면,\n\n나는 아직도 그들 중 한 명일 것이다.\n\n세상에 한 명의 크로노스님 팬이 있다면, 그 사람은 아마도 나일 것이다.\n\n세상에 단 한 명의 크로노스님 팬도 없다면, 나는 그제서야 이 세상에 없는 것이다.\n\n그리고 난 더 이상 팬이 아니라 그의 추종자이자 신도이자 한 몸이다.\n\n크로노스님, 나의 빛.\n크로노스님, 나의 어둠.\n크로노스님, 나의 삶.\n크로노스님, 나의 기쁨.\n크로노스님, 나의 슬픔.\n크로노스님, 나의 안식.\n크로노스님, 나의 영혼.\n크로노스님, 나.\n크로노스님을 찬양하라.\n\n나의 신 크로노스님..!\n그를 떠받으리\n\n나는 그분을 정녕 신으로 모시고 싶다...!\"",'시간의균열평원',0,0x2a2440]].forEach(([name,kind,txt,at,at2,c])=>{const H=typeof at==='string'&&Z.find(q=>q.id===at),x=H?H.x:at,y=H?H.z+H.r*.6:at2,g=grp(x,y,0);C(.35,.65,1.5,6,c,0,.85,0,g);put(new THREE.SphereGeometry(.38,7,5),M(0xf0cfa8),0,1.95,0,g);put(new THREE.ConeGeometry(.45,.6,7),M(c),0,2.45,0,g);folk.push(g);NPC.push([name,txt,kind]);const l=label(name);l.scale.set(6,1.1,1);l.position.set(x,3.5,y);scene.add(l)});
+/* 김시발 가족 */
+const KIM=['"내 이름 김시발, 올해로 32세."','"집에 사랑스럽고, 토끼같은 딸. 하루와 사랑스러운 하루 엄마가 집에서 기다린다.."','"어라? 넌 누ㄱ...."'];
+{const mk=(name,kind,x,y,c,sc)=>{const g=grp(x,y,0),b=new THREE.Group();g.add(b);b.scale.setScalar(sc);C(.35,.65,1.5,6,c,0,.85,0,b);put(new THREE.SphereGeometry(.38,7,5),M(0xf0cfa8),0,1.95,0,b);put(new THREE.ConeGeometry(.45,.6,7),M(c),0,2.45,0,b);folk.push(g);NPC.push([name,'',kind]);const l=label(name);l.scale.set(4,.8,1);l.position.set(x,3.5*sc+(name==='하루'?.4:0),y);scene.add(l);return{g,b,l}};
+const kim=mk('김시발','kim',-16,18,0x3f5f8a,1);mk('하루','fam',36.6,-4,0xe86a92,.65);mk('하루 엄마','fam',34.6,-4,0x4f7a45,1);
+window.__kim=()=>{const dead=P.kim==='dead',x=P.kim==='alive'?38.6:-16,z=P.kim==='alive'?-4:18;kim.g.position.x=x;kim.g.position.z=z;kim.l.position.x=x;kim.l.position.z=z;kim.b.rotation.z=dead?Math.PI/2:0;kim.b.position.set(dead?1.2:0,dead?.65:0,0)}}
 let npcI=0;const btn=(a,t)=>'<button data-a="npc" data-i="'+a+'">'+t+'</button>';
 const grade=()=>AG.reduce((r,g,i)=>P.lv>=g[1]?i:r,0),need=()=>3+P.ch*2;
-function npcHtml(){let h='<h3>'+NPC[npcI][0]+'</h3><p>'+NPC[npcI][1]+'</p>';
+function npcHtml(){const E=NPC[npcI],bad=P.wit==='rumor'&&E[2]!=='kim'&&E[2]!=='fam';
+ if(bad&&npcI!==3)return '<h3>'+E[0]+'</h3><p>'+rumorLine+'</p>';
+ if(E[2]==='text')return '<h3>'+E[0]+'</h3><p style="white-space:pre-wrap">'+E[1]+'</p>';
+ if(E[2]==='glitch'){const i=P.glitched&&!gStep?3:gStep;return '<h3>'+E[0]+'</h3><p style="word-break:break-all">'+GLITCH[i]+'</p>'+(i<3?btn('gx','다음'):'')}
+ if(E[2]==='kim'||E[2]==='fam'){const say2=(n,t)=>'<p><b>['+n+']</b><br>'+t+'</p>',H='<h3>'+E[0]+'</h3>';
+  if(E[2]==='kim'&&gStep===9)return H+(P.kim==='dead'?'<p>"컥......? ... 대체... 왜...? (피를 토하며) 크허억.... ㄸ...ㅏ..ㄹ......여..보....... 집...에....가지..못...해서..미안ㅎ...(끝내 말을 못 잊고... 죽어버렸다)"</p>':'<p>"응...? 어..! 반가워..!"</p>');
+  if(P.kim==='alive')return '<h3>행복한 가족</h3>'+say2('하루','"아빠다! 아빠 왔다!! 헤헤"')+say2('하루 엄마','"오늘은 일찍 왔네? 밥 다 됐어~"')+say2('김시발','"하하, 역시 집이 최고야!"')+'<p>(셋이 하하호호 행복하게 웃고 있다.)</p>';
+  if(E[2]==='fam')return H+(P.kim==='dead'?say2('하루','"엄마엄마! 아빠 언제와..?"')+say2('하루 엄마','"그러게.. 딸..?"'):'<p>(두 사람이 누군가를 기다리고 있다.)</p>');
+  if(P.kim==='dead')return H+'<p>(차갑게 식은 몸이 누워 있다.)</p>';
+  return H+'<p>'+KIM[Math.min(gStep,2)]+'</p>'+(gStep<2?btn('kn','다음'):btn('kk','[가슴에 칼을 꽃는다.]')+' '+btn('kg','[인사한다.]'))}
+ let h='<h3>'+NPC[npcI][0]+'</h3><p>'+(bad?rumorLine+'<br><small>살인자에겐 10배 받겠어.</small>':NPC[npcI][1])+'</p>';
  if(npcI===0){if(P.ch>=STORY.length)return h+'<p>모든 이야기를 마쳤네. 자네는 카르넬의 영웅이야.</p>';
   h+='<p><b>'+(P.ch+1)+'장.</b> '+STORY[P.ch]+'</p>';h+=P.sq==null?btn('sa','의뢰 수락 (몬스터 '+need()+'마리)'):P.kills-P.sq>=need()?btn('sd','보고하기'):'<p>처치 '+(P.kills-P.sq)+' / '+need()+'</p>'}
  else if(npcI===1){if(!P.as)return h+btn('aj','협회 가입');const left=P.as.last+WEEK-Date.now();
   h+=row('내 등급',AG[P.as.g][0])+row('캐시',F(P.cash)+' 💎')+row('정기 보상','💎3,000 · 5,000G');h+='<p>'+(left<=0?btn('ap','보상 받기'):'다음 보상까지 '+Math.ceil(left/864e5)+'일')+(grade()>P.as.g?' '+btn('au','승급하기'):'')+'</p>'+AG.map(g=>row(g[0],'Lv.'+F(g[1]))).join('')}
  else if(npcI===2){h+=P.nq==null?btn('ga','토벌 의뢰 수락 (10마리, 반복 가능)'):P.kills-P.nq>=10?btn('gd','보상 받기'):'<p>처치 '+(P.kills-P.nq)+' / 10</p>'}
- else if(npcI===3){h+=row('보유 캐시',F(P.cash)+' 💎')+LIM.map((x,i)=>row(x[1]+'<br><small>공격 '+F(x[4])+'  💎'+F(x[2])+' + '+F(x[3])+'G</small>',P.inv[x[0]]?'보유 중':btn('l'+i,'구매'))).join('')}
+ else if(npcI===3){h+=row('보유 캐시',F(P.cash)+' 💎')+LIM.map((x,i)=>row(x[1]+'<br><small>공격 '+F(x[4])+'  💎'+F(x[2]*priceX())+' + '+F(x[3]*priceX())+'G</small>',P.inv[x[0]]?'보유 중':btn('l'+i,'구매'))).join('')}
  else if(npcI===4)h+=Object.keys(JD).filter(k=>JD[k][1]<3&&!['호구','병신새끼','시간의신'].includes(k)&&P.lv>=JD[k][2]).map(k=>row(JD[k][0]+'<br><small>'+JD[k][1]+'차</small>',P.job===k?'현재 직업':btn('j'+k,'변경'))).join('')||'<p>Lv.5부터 바꿀 수 있어요.</p>';
  return h}
 function setJob(k){const v=JD[k],o=JD[P.job];if(!v||P.lv<v[2]||(o&&o[1]===3&&v[1]<3))return;if(o){P.atk-=o[4];P.def-=o[5];P.mhp-=o[6];P.mmp-=o[7]}P.job=k;P.atk+=v[4];P.def+=v[5];P.mhp+=v[6];P.mmp+=v[7];P.hp=Math.max(1,Math.min(P.hp,P.mhp));P.mp=Math.max(0,Math.min(P.mp,P.mmp));const ok=x=>v[8].includes(x);P.ls=P.ls.filter(ok);P.sk=P.sk.filter(ok);say('💼 '+v[0]+'(으)로 변경!')}
 function npcAct(a){
+ if(a==='kn'){gStep++;return}
+ if(a==='kk'||a==='kg'){if(!P.kim){P.kim=a==='kk'?'dead':'alive';gStep=9;if(a==='kk'){P.wit='run';say('👀 경비병이 목격했습니다! 창을 닫고, 광장에 닿기 전에 공격하세요!')}save()}return}
+ if(a==='gx'){if(++gStep>=2)P.glitched=1;return}
  if(a==='sa')P.sq=P.kills;else if(a==='sd'&&P.sq!=null&&P.kills-P.sq>=need()){const n=++P.ch;P.sq=null;P.exp+=200*n*n;P.gold+=500*n;say('📖 '+n+'장 완료!  EXP +'+F(200*n*n)+'  +'+F(500*n)+'G');levelUp()}
  else if(a==='aj')P.as={g:0,last:Date.now()};else if(a==='au')P.as.g=grade();
  else if(a==='ap'){const n=Math.min(4,Math.floor((Date.now()-P.as.last)/WEEK));if(n>0){P.cash+=3000*n;P.gold+=5000*n;P.as.last=Date.now();say('💌 협회 보상 '+n+'회분 수령')}}
  else if(a==='ga')P.nq=P.kills;else if(a==='gd'&&P.nq!=null&&P.kills-P.nq>=10){P.nq=null;const e=P.lv*40,g=P.lv*60+200;P.exp+=e;P.gold+=g;say('🛡️ 토벌 완료  EXP +'+F(e)+'  +'+F(g)+'G');levelUp()}
- else if(a[0]==='l'){const x=LIM[+a.slice(1)];if(P.cash>=x[2]&&P.gold>=x[3]){P.cash-=x[2];P.gold-=x[3];addItem(x[0],1)}else say('캐시 또는 골드가 부족합니다.')}
+ else if(a[0]==='l'){const x=LIM[+a.slice(1)];const c=x[2]*priceX(),g=x[3]*priceX();if(P.cash>=c&&P.gold>=g){P.cash-=c;P.gold-=g;addItem(x[0],1)}else say('캐시 또는 골드가 부족합니다.')}
  else if(a[0]==='j')setJob(a.slice(1))}
 const talkBtn=document.createElement('button');talkBtn.textContent='대화하기';talkBtn.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:calc(134px + env(safe-area-inset-bottom,0px));display:none';document.body.appendChild(talkBtn);
 const nearNpc=()=>folk.findIndex(g=>Math.hypot(pl.x-g.position.x,pl.z-g.position.z)<3.5);
-function talk(){const i=nearNpc();if(i>=0&&!menuOpen){npcI=i;toggle('npc')}}
+function talk(){const i=nearNpc();if(i>=0&&!menuOpen){npcI=i;gStep=0;rumorLine=shun();toggle('npc')}}
 talkBtn.onclick=talk;addEventListener('keydown',e=>{if(e.code==='KeyF')talk()});
 /* ---------- 관리자 (멀티 전환 때는 권한 검사와 실행을 서버로 옮길 것) ---------- */
 const RANK=['운영자','부관리자','관리자','부개발자','개발자','총괄 개발자·총괄 관리자','제작자'];
@@ -1018,6 +1039,21 @@ function gNew(z){const g=gtp.clone(),l=glab.clone(),pr=z===Z[0]?46:z.r*.85,a=Mat
 function gWalk(o,tx,tz,sp,dt){const p=o.g.position,dx=tx-p.x,dz=tz-p.z,d=Math.hypot(dx,dz);if(d<.05)return;const s=Math.min(d,sp*dt);p.x+=dx/d*s;p.z+=dz/d*s;o.g.rotation.y=Math.atan2(-dx,-dz)}
 function guardSees(x,z){let b=null,bd=GS;for(const L of gz.values())for(const o of L){const d=Math.hypot(o.g.position.x-x,o.g.position.z-z);if(d<bd){bd=d;b=o}}return b}
 function arrestBy(o){if(arr||jailed()||P.lv>=GL)return;P.jail=jailFor(P.pk||1);P.bt=0;save();arr={o,ph:0,t:0};o.st='run';say('🚨 경비병이 달려옵니다!')}
+let wit=null;
+function witTick(dt){
+ if(P.wit!=='run'){if(wit&&!wit.dead){scene.remove(wit.g,wit.l);wit=null}return}
+ if(!wit||wit.dead){const g=gtp.clone(),l=label('🛡️ 목격한 경비병');l.scale.set(6,1.1,1);g.position.set(-12,0,21);l.position.set(-12,3.6,21);scene.add(g,l);wit={g,l,t:0,limbs:g.children.filter(m=>m.isGroup)}}
+ if(menuOpen||full||jailed()||arr)return;
+ wit.t+=dt;if(wit.t<1)return;
+ const p=wit.g.position,w=Math.sin(performance.now()/70)*.8;gWalk(wit,0,2,4.2,dt);
+ wit.limbs.forEach((m,i)=>m.rotation.x=i===1?0:i===0||i===3?-w:w);wit.l.position.set(p.x,3.6,p.z);
+ if(Math.hypot(p.x,p.z-2)<3){P.wit='rumor';scene.remove(wit.g,wit.l);wit=null;say('📢 경비병이 광장에 도착해 소문을 퍼뜨렸습니다... "살인자가 나타났다!"');save()}}
+function witHit(){if(P.wit!=='run'||!wit||wit.dead||Math.hypot(pl.x-wit.g.position.x,pl.z-wit.g.position.z)>4.8)return false;
+ const o=wit;o.dead=true;P.wit='dead';o.g.rotation.order='YXZ';o.g.rotation.x=Math.PI/2;o.g.position.y=.4;pl.at=.25;scene.remove(o.l);setTimeout(()=>scene.remove(o.g),4000);say('🗡️ 목격자를 처치했습니다. 아무도 이 일을 모릅니다...');save();return true}
+/* 소문: NPC 반응 */
+const HATE=['이 살인자!','죽어!','꺼져!!','끄아아아악!!!! 사람 새끼도 아닌 살인자 녀석이 나한테 말을 걸었어...!!!!!'];
+const shun=()=>Math.random()<.5?'(당신을 무시한다.)':'"'+HATE[Math.floor(Math.random()*HATE.length)]+'"';
+let rumorLine='';const priceX=()=>P.wit==='rumor'?10:1;
 function arrStep(dt){const o=arr.o,p=o.g.position,dx=pl.x-p.x,dz=pl.z-p.z,d=Math.hypot(dx,dz),w=Math.sin(performance.now()/60)*.8;arr.t+=dt;
  o.limbs.forEach((m,i)=>m.rotation.x=i===1?0:i===0||i===3?-w:w);o.l.position.set(p.x,3.6,p.z);
  if(arr.ph===0){if(d>1.8&&arr.t<5){const s=Math.min(d,18*dt);p.x+=dx/d*s;p.z+=dz/d*s;o.g.rotation.y=Math.atan2(-dx,-dz)}
@@ -1177,14 +1213,14 @@ function lgSub(s){lgS();let h='<p>'+LG.msg+'</p>';
   return h+LGD.jobs.map(j=>row(j.name+'<br><small>'+j.desc+'<br>공격 +'+F(j.b[0])+' 방어 +'+F(j.b[1])+' HP +'+F(j.b[2])+' MP +'+F(j.b[3])+'<br>스킬: '+j.sk.map(x=>x[0]).join(', ')+'</small>',P.job===j.id?'현재 직업':lb('adv','전직',j.id))).join('')}
  if(s==='story'){const n=P.lgs;if(n>=12)return h+'<h3>📜 메인 스토리 — 완결</h3><p>'+LGD.story[11]+'</p><p>🌌 초월 보스에 도전할 수 있어요.</p>';const ch=n+1,id='전설보스'+ch,ok=(P.db||[]).includes(id);
   return h+'<h3>📜 메인 스토리 '+ch+'장 / 12장</h3><p>'+LGD.story[n]+'</p><p>🎯 목표: '+LGD.boss[n]+' 처치 (Lv.'+F(LGD.areas[n][1])+')<br>🎁 보상: 🔷 '+30*ch+'</p>'+(ok?lb('adv_st','✅ 다음 장으로'):'<p>⏳ 진행 중 — 지도에서 보스를 찾아 처치하세요</p>')}
- if(s==='npc'){h+='<h3>🎭 에오니아의 사람들</h3><p><small>스토리가 진행될수록 새로운 이야기가 열려요.</small></p>';if(LG.talk){const p=LGD.npc.find(x=>x.id===LG.talk);if(p){h+='<h3>'+p.name+'</h3>';let nx=null;p.lines.forEach((l,i)=>{if(P.lgs>=l[0]){h+='<p>「'+l[1]+'」</p>';P.lgn[p.id+i]=1}else if(nx==null)nx=l[0]});if(nx!=null)h+='<p>💭 (이야기가 더 있는 것 같다… 스토리 '+nx+'장 이후에 다시 와보자.)</p>';h+=lgCheck()}}
+ if(s==='npc'){h+='<h3>🎭 에오니아의 사람들</h3><p><small>스토리가 진행될수록 새로운 이야기가 열려요.</small></p>';if(LG.talk){const p=LGD.npc.find(x=>x.id===LG.talk);if(p&&P.wit==='rumor')h+='<h3>'+p.name+'</h3><p>'+rumorLine+'</p>';else if(p){h+='<h3>'+p.name+'</h3>';let nx=null;p.lines.forEach((l,i)=>{if(P.lgs>=l[0]){h+='<p>「'+l[1]+'」</p>';P.lgn[p.id+i]=1}else if(nx==null)nx=l[0]});if(nx!=null)h+='<p>💭 (이야기가 더 있는 것 같다… 스토리 '+nx+'장 이후에 다시 와보자.)</p>';h+=lgCheck()}}
   return h+LGD.npc.filter(p=>!p.hidden||P.lgs>=p.lines[0][0]).map(p=>row(p.name,lb('talk','대화',p.id))).join('')}
  if(s==='ach'){const x=lgCheck();return h+x+'<h3>🏆 전설 업적 ('+P.lga.length+' / '+LGD.ach.length+')</h3>'+LGD.ach.map(a=>row((P.lga.includes(a[0])?'✅ ':'🔒 ')+a[1]+'<br><small>'+a[2]+'</small>','🔷'+a[3])).join('')}
  return h}
 function lgHtml(){if(LG.f)return lgHtml0();const s=LG.sub||'main';return lgNav()+(s==='main'?lgHtml0():lgSub(s))}
 function lgAct(a,id){if(LG.f||!['l_sub','l_buy','l_adv','l_adv_st','l_talk'].includes(a))return lgAct0(a,id);lgS();LG.msg='';
  if(a==='l_sub'){LG.sub=id;LG.talk=null}
- else if(a==='l_talk')LG.talk=id;
+ else if(a==='l_talk'){LG.talk=id;rumorLine=shun()}
  else if(a==='l_buy'){const i=LGD.gear.findIndex(x=>x[0]===id||x[1]===id);if(i<0)return;const t=i+1,c=LGD.gear[i][0]===id?100*t:80*t,lv=LGD.areas[i][1];
   if(P.lv<lv)LG.msg='🔒 레벨이 부족합니다 (Lv.'+F(lv)+')';else if(lgOwn(id))LG.msg='⚠️ 이미 보유 중인 장비입니다';else if(lgSh()<c)LG.msg='❌ 에온 조각 부족 (필요 🔷'+F(c)+' / 보유 🔷'+F(lgSh())+')';
   else{P.inv['에온조각']-=c;addItem(id,1);LG.msg='🎉 전설 장비 획득! '+I[id][0]+'<br>🔷 -'+F(c)+lgCheck();say('🎉 전설 장비 획득: '+I[id][0])}}
@@ -1237,7 +1273,7 @@ function csBuy(id){const all=[...CSP,...CSS[sea()][1],...CSE.filter(evOn).flatMa
 let qT=0,qN=0,qR=PRM;
 function qa(dt){qT+=dt;qN++;if(qT<3)return;const f=qN/qT;qT=qN=0;if(f<32&&qR>.7){qR=Math.max(.7,qR*.8);ren.setPixelRatio(qR)}else if(f>57&&qR<PRM){qR=Math.min(PRM,qR*1.15);ren.setPixelRatio(qR)}}
 let last=performance.now();
-function loop(t){requestAnimationFrame(loop);const dt=Math.min(.05,(t-last)/1000);last=t;qa(dt);if(arr)arrStep(dt);else if(!menuOpen&&!full&&!jailed()&&!$('#maint'))step(dt);guardTick(dt);draw()}
+function loop(t){requestAnimationFrame(loop);const dt=Math.min(.05,(t-last)/1000);last=t;qa(dt);if(arr)arrStep(dt);else if(!menuOpen&&!full&&!jailed()&&!$('#maint'))step(dt);guardTick(dt);witTick(dt);draw()}
 
 
 /* ---------- 자동사냥: 타이머 없이 '경과 시간'으로 정산 ---------- */
@@ -1497,7 +1533,7 @@ function show(){
   return '<div class="row"><span>'+nm(id)+' ×'+P.inv[id]+'<br><small>'+(TN[ty]||'')+(it&&it[4]?' '+F(it[4]):'')+(ty==='c'?' '+SLOT[it[7]]+' 공+'+F(it[5])+' 방+'+F(it[6])+' MP+'+F(it[8]):'')+'</small></span><span>'+'<button data-a="det" data-i="'+id+'">정보</button> '+(ty==='p'?'<button data-a="use" data-i="'+id+'">사용</button>':ty==='c'?'<button data-a="'+(P.ac[it[7]]===id?'aun':'aeq')+'" data-i="'+id+'">'+(P.ac[it[7]]===id?'해제':'착용')+'</button>':(ty==='w'||ty==='r')?'<button data-a="'+(eq?'un':'eq')+'" data-i="'+id+'">'+(eq?'해제':'장착')+'</button>':'')+'</span></div>'}).join(''):'<p>비어 있습니다. 몬스터를 사냥해 보세요.</p>')}
  else if(tab==='shop'){if(Math.hypot(pl.x,pl.z+6)>=12)h='<p>마을 중심의 건물 근처에서만 이용할 수 있습니다.</p>';else{
   const buy=Object.keys(I).filter(k=>'wrp'.includes(I[k][1])&&!NOBUY.has(k)&&I[k][2]>0&&I[k][2]<=200000).sort((a,b)=>I[a][2]-I[b][2]);
-  h='<h3>구매</h3>'+buy.map(id=>'<div class="row"><span>'+nm(id)+'<br><small>'+TN[I[id][1]]+' '+F(I[id][4])+'</small></span><button data-a="buy" data-i="'+id+'">'+F(I[id][2])+'G</button></div>').join('')+
+  h=(priceX()>1?'<p>🗯️ "살인자한텐 10배야!"</p>':'')+'<h3>구매</h3>'+buy.map(id=>'<div class="row"><span>'+nm(id)+'<br><small>'+TN[I[id][1]]+' '+F(I[id][4])+'</small></span><button data-a="buy" data-i="'+id+'">'+F(I[id][2]*priceX())+'G</button></div>').join('')+
   '<h3 style="margin-top:12px">판매</h3>'+Object.keys(P.inv).filter(k=>P.inv[k]>0&&I[k]&&I[k][3]>0&&P.eq.w!==k&&P.eq.r!==k).map(id=>'<div class="row"><span>'+nm(id)+' ×'+P.inv[id]+'</span><button data-a="sell" data-i="'+id+'">'+F(I[id][3])+'G</button></div>').join('')}}
  else if(tab==='job'){const j=JD[P.job];h='<h3>직업: '+(j?(P.job==='시간의신'?j[0]:j[0]+' ('+j[1]+'차)'):'없음')+'</h3><p>'+(j?(j[1]===3?'전설 전직 후에는 직업을 바꿀 수 없어요.':'🔄 자유 직업변경 (무료) — 스탯 보너스는 새 직업 기준으로 바뀌고, 못 쓰는 스킬은 빠져요.'):'Lv.5부터 1차 직업을 고를 수 있습니다.')+'</p>'+Object.keys(JD).filter(k=>!HIDJ.includes(k)&&JD[k][1]<3&&!(j&&j[1]===3)&&k!==P.job).map(k=>{const v=JD[k];return '<div class="row"><span>'+v[0]+'<br><small>Lv.'+v[2]+'  공격 '+v[4]+'  방어 '+v[5]+'  HP '+v[6]+'  MP '+v[7]+'</small></span><button data-a="job" data-i="'+k+'">'+(P.lv>=v[2]?'선택':'Lv.'+v[2])+'</button></div>'}).join('');
   if(j)h+='<h3 style="margin-top:12px">스킬 (장착 4칸, 숫자키 1~4)</h3>'+j[8].map(x=>{const k=SD[x],lr=P.ls.includes(x),eq=P.sk.includes(x);return '<div class="row"><span>'+k[0]+'<br><small>Lv.'+k[1]+'  MP '+k[3]+'  '+({attack:'공격 ×'+k[4],heal:'회복',buff:'강화',counter:'반격'}[k[2]])+'</small></span>'+(lr?'<button data-a="'+(eq?'sun':'seq')+'" data-i="'+x+'">'+(eq?'해제':'장착')+'</button>':'<button data-a="slr" data-i="'+x+'">'+(P.lv>=k[1]?'습득':'Lv.'+k[1])+'</button>')+'</div>'}).join('')}
@@ -1532,7 +1568,7 @@ $('#menu').onclick=e=>{if(e.target.id==='menu'){toggle();return}
  else if(a==='det'&&it){say(nm(id)+' · '+(TN[it[1]]||'')+(it[4]?' '+F(it[4]):'')+(it[1]==='c'?' · '+SLOT[it[7]]+' 공격+'+F(it[5])+' 방어+'+F(it[6])+' MP+'+F(it[8]):'')+(DESC[id]?' — '+DESC[id]:''))}
  else if(a==='ahgo')ahStart();else if(a==='ahstop'){ahSettle(Date.now());if(P.ah)P.ah.on=false;ahMsg='자동사냥을 중지했습니다.'}
  else if(a==='eq'){if(RESTR.includes(id)&&!isCreator()&&!(P.itemPermits||[]).includes(id))say('❌ 제작자 전용 아이템임. 허락 필요.');else P.eq[it[1]]=id}else if(a==='un'){P.eq[it[1]]=null}
- else if(a==='buy'&&P.gold>=it[2]){P.gold-=it[2];addItem(id,1)}
+ else if(a==='buy'&&P.gold>=it[2]*priceX()){P.gold-=it[2]*priceX();addItem(id,1)}
  else if(a==='sell'&&P.inv[id]>0){P.inv[id]--;P.gold+=it[3];P.sold++;checkT()}
  else if(a==='go'){const z=Z.find(k=>k.id===id);if(z&&P.lv>=z.lv){pl.x=z.x;pl.z=z.z+z.r*.5;toggle()}}
  else if(a==='job'){const v=JD[id],o=JD[P.job];if(v&&P.lv>=v[2]&&(o?v[1]===2&&v[3]===P.job:v[1]===1)){if(o){P.atk-=o[4];P.def-=o[5];P.mhp-=o[6];P.mmp-=o[7]}P.job=id;P.atk+=v[4];P.def+=v[5];P.mhp+=v[6];P.mmp+=v[7];P.hp=Math.min(P.mhp,Math.max(1,P.hp+Math.max(0,v[6])));P.mp=Math.min(P.mmp,Math.max(0,P.mp+Math.max(0,v[7])));P.sk=P.sk.filter(x=>v[8].includes(x));say('💼 '+v[0]+' 선택!')}}
