@@ -208,13 +208,14 @@ async function initFirebase(){if(!FB_CONFIG)return;try{
    chatSend:t=>badWord(t)?Promise.reject({code:'금칙어가 포함되어 있습니다'}):addDoc(collection(db2,'chat',sid(),'m'),{uid:uid2,nick:P.nick,text:t,t:Date.now()}),
    mailSend:async(n,t)=>{const s=await getDoc(doc(db,'nicks',norm(n)));if(!s.exists())throw new Error('nouser');return addDoc(collection(db,'mail'),{to:s.data().uid,fromUid:uid,from:P.nick,text:t,t:Date.now()})},
    mailDel:id=>deleteDoc(doc(db,'mail',id)),
+  agree:a=>setDoc(doc(db,'consents',uid),{v:a.v,at:a.at,nick:P.nick||''}),
   claim:n=>runTransaction(db,async tx=>{const r=doc(db,'nicks',norm(n)),s=await tx.get(r);if(s.exists()&&s.data().uid!==uid)throw new Error('taken');tx.set(r,{uid})})};
  let un=null;STORE.remote.subChat=()=>{if(un)un();MP.chat=[];un=onSnapshot(query(collection(db2,'chat',sid(),'m'),orderBy('t','desc'),limit(30)),s=>{MP.chat=s.docs.map(d=>d.data()).reverse();mpRender();chatRender()},e=>say('채팅 불러오기 실패: '+e.code))};
  onSnapshot(query(collection(db,'mail'),where('to','==',uid),limit(30)),s=>{MP.mail=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>b.t-a.t);mpRender()},()=>{});
  const s=await getDoc(doc(db,'players',uid));
  if(s.exists()){const r=JSON.parse(s.data().json);if((r.t||0)>(P.t||0)){P=Object.assign(def(),r);sbar();say('☁️ 서버 저장 데이터를 불러왔습니다.')}}
  else if(P.nick)STORE.push(P);
- STORE.remote.subChat();exStart({db,doc,getDoc,setDoc,deleteDoc,runTransaction,onSnapshot,collection,query,orderBy,limit,getDocs,uid,rt:{db:db2,uid:uid2}});netStart({db:db2,doc,setDoc,deleteDoc,collection,query,where,onSnapshot,getDocs,uid:uid2});say('☁️ 서버 연결됨')}catch(e){STORE.remote=null;say('서버 연결 실패 — 이 브라우저에만 저장됩니다.')}}
+ STORE.remote.subChat();sendAgree();exStart({db,doc,getDoc,setDoc,deleteDoc,runTransaction,onSnapshot,collection,query,orderBy,limit,getDocs,uid,rt:{db:db2,uid:uid2}});netStart({db:db2,doc,setDoc,deleteDoc,collection,query,where,onSnapshot,getDocs,uid:uid2});say('☁️ 서버 연결됨')}catch(e){STORE.remote=null;say('서버 연결 실패 — 이 브라우저에만 저장됩니다.')}}
 
 /* ---------- 3D 월드 ---------- */
 const cv=$('#c'),MOB=/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)||matchMedia('(pointer:coarse)').matches,PRM=Math.min(devicePixelRatio,MOB?1.5:2),ren=new THREE.WebGLRenderer({canvas:cv,antialias:!MOB,powerPreference:'high-performance'});ren.setPixelRatio(PRM);
@@ -867,6 +868,17 @@ function admHtml(){const st='style="width:100%;margin:3px 0;font:inherit"';retur
  '직급 (테스트용)<select id="ar" '+st+'>'+opt(RANK.map((r,i)=>[i,r]),aRank)+'</select>수량<input id="an" type="number" min="1" value="'+aNum+'" '+st+'>아이템<select id="ai" '+st+'>'+opt(Object.keys(I).map(k=>[k,nm(k)]),aItem)+'</select>칭호<select id="at" '+st+'>'+opt(Object.keys(TT).map(k=>[k,TT[k][0]]),aTitle)+'</select><p>'+
  Object.keys(ADM).map(k=>'<button data-a="adm" data-i="'+k+'" style="margin:2px">'+ADM[k][0]+'</button>').join('')+'</p>'+(EX.rank>0?staffHtml():'<h3>운영</h3><p>운영 권한이 없습니다. 출석·PVP 메뉴의 내 UID를 staff 에 등록하세요.</p>')}
 function admAct(id){const c=ADM[id];if(!c||!isCreator())return;aRank=+$('#ar').value;aNum=Math.max(1,Math.floor(+$('#an').value)||1);aItem=$('#ai').value;aTitle=$('#at').value;if(id!=='wipe')wipeArm=false;aMsg=aRank<c[1]?RANK[c[1]]+' 이상만 쓸 수 있습니다.':c[2](aNum)}
+/* ---------- 이용약관 동의 ---------- */
+const TERMS_V='2026-12-24',TERMS="크로노스 RPG 3D 이용약관 및 개인정보 처리방침\n\n운영자: 크로노스\n시행일: 2026년 12월 24일\n\n\n제1조 (목적)\n이 약관은 운영자 크로노스가 제공하는 웹게임 \"크로노스 RPG 3D\"(이하 \"서비스\")의 이용 조건과 운영자 및 이용자의 권리·의무·책임을 정합니다.\n\n제2조 (정의)\n- \"원본 서비스\": 크로노스가 제공하는 크로노스봇의 크로노스 RPG\n- \"서비스\": 원본 서비스를 리메이크한 크로노스 RPG 3D 웹게임과 채팅, 우편, 랭킹 등 부가 기능\n- \"이용자\": 이 약관에 동의하고 서비스를 이용하는 사람\n\n제3조 (약관의 효력과 변경)\n이 약관은 서비스에 게시하고 이용자가 동의하면 효력이 생깁니다. 운영자는 관련 법령 안에서 약관을 바꿀 수 있으며, 시행 7일 전(이용자에게 불리한 변경은 30일 전)에 공지합니다.\n\n제4조 (서비스의 제공)\n운영자는 전투·성장 등 RPG 기능, 게임 데이터 저장, 랭킹, 채팅, 우편 및 다른 이용자와 함께하는 기능을 제공합니다. 운영이나 점검에 필요하면 서비스의 전부 또는 일부를 변경하거나 중단할 수 있습니다.\n\n제5조 (이용자의 의무)\n다음 행위를 해서는 안 됩니다.\n- 타인의 닉네임이나 정보 도용, 운영자 사칭\n- 버그 악용, 데이터 조작, 핵·자동화 프로그램 사용, 해킹, 권한 남용\n- 욕설, 괴롭힘, 음란한 대화, 개인정보 노출, 현금 거래\n- 서비스 운영을 방해하거나 법령을 위반하는 행위\n\n제6조 (이용 제한)\n제5조를 위반하면 운영자는 게임 데이터 초기화, 이용 제한 또는 정지를 할 수 있습니다. 긴급한 경우 먼저 조치한 뒤 알릴 수 있으며, 이용자는 이의를 신청할 수 있습니다.\n\n제7조 (저작권)\n서비스의 코드, 데이터, 설정 등 운영자가 만든 저작물의 권리는 운영자에게 있습니다. 허가 없는 복제, 재배포, 판매, 사칭을 금지합니다. 허용 범위는 CRL v1.1 라이선스를 따릅니다. 외부 라이브러리와 타인의 캐릭터·상표는 각 권리자의 것입니다.\n\n제8조 (개인정보 처리방침)\n\n[수집 항목]\n- 닉네임, 익명 로그인 식별값(UID)\n- 약관 동의 기록(동의 시각, 약관 버전)\n- 게임 데이터(레벨, 아이템, 진행 기록 등), 랭킹 정보\n- 채팅, 우편, 신고 내용, 게임 내 위치 좌표, 이용 제한 기록\n- 접속 과정에서 자동 생성되는 정보(IP 주소, 브라우저 정보 등)\n- 공식 주소가 아닌 곳에서 실행된 경우: 해당 페이지 주소와 시간\n\n[이용 목적]\n이용자 식별, 게임 저장과 멀티 기능 제공, 부정 이용 및 무단 복제 방지\n\n[공개 범위]\n닉네임, 레벨, 직업, 채팅, 게임 내 위치는 다른 이용자에게 보일 수 있습니다.\n\n[외부 서비스]\nGoogle Firebase(로그인·데이터 저장), Google reCAPTCHA(부정 접속 방지), GitHub Pages(웹 호스팅)를 이용하며, 정보가 국외 서버에서 처리될 수 있습니다.\n\n[보관과 파기]\n이용자의 게임 데이터는 서비스 제공 기간 동안 보유합니다. 이용자가 삭제를 요청하거나 서비스가 종료되면 지체 없이 파기합니다. 법령상 보관 의무가 있으면 그 기간 동안 보관합니다.\n\n[브라우저 저장]\n게임 데이터와 차단 목록을 기기의 로컬 저장소에도 저장합니다. 게임 안의 \"저장 데이터 삭제\"는 기기에 저장된 데이터만 지웁니다. 서버 데이터 삭제는 아래 연락처로 요청해야 합니다.\n\n[이용자의 권리]\n언제든 열람, 정정, 삭제, 처리 정지를 요청할 수 있습니다. 동의를 거부할 수 있으나, 이 경우 서비스 이용이 제한됩니다.\n\n[14세 미만]\n법정대리인의 동의가 필요합니다.\n\n[개인정보 보호책임자 및 문의]\n크로노스 / h2378941@gmail.com\n크로노스 / https://open.kakao.com/me/Chronos\n크로노스봇 / https://open.kakao.com/me/Chronos__BOT\n\n[기타 관련 문의 및 문의방]\n크로노스봇 설치/문의/이용방 / https://open.kakao.com/o/gvYpJ4Mi\n크로노스 RPG 3D 문의방 / https://open.kakao.com/o/pFvH8T2i\n\n제9조 (면책)\n운영자는 천재지변, 외부 서비스 장애 등 운영자에게 책임 없는 사유로 생긴 중단이나 데이터 손실에 책임지지 않습니다. 운영자의 고의 또는 과실로 생긴 손해에 대한 법령상 책임은 제외되지 않습니다.\n운영자는 이용자가 기대하는 결과를 얻지 못한 것에 대해 책임지지 않으며, 이용자 간 또는 이용자와 제3자 간의 분쟁은 운영자의 고의 또는 과실이 없는 한 책임지지 않습니다.\n\n제10조 (준거법과 관할)\n이 약관은 대한민국 법을 따르며, 분쟁의 관할 법원은 민사소송법에 따릅니다.\n\n부칙\n이 약관은 2026년 12월 24일부터 시행됩니다.";
+function getAgree(){try{const a=JSON.parse(localStorage.getItem(KEY+'_agree'));return a&&a.v===TERMS_V?a:null}catch(e){return null}}
+let agreeMem=null;
+function sendAgree(){const a=getAgree()||agreeMem,R=STORE.remote;if(a&&R&&R.agree)R.agree(a).catch(e=>say('⚠️ 약관 동의 기록 저장 실패 ('+(e&&e.code||'?')+')'))}
+function askTerms(done){menuOpen=true;$('#menu').classList.remove('open');$('#help').style.opacity=0;
+ const d=document.createElement('div');d.style.cssText='position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.85)';
+ d.innerHTML='<div style="background:var(--panel);color:var(--ink);padding:16px;border-radius:12px;width:min(420px,90vw)"><h3 style="margin-top:0">이용약관 및 개인정보 처리방침</h3><div style="height:50vh;overflow:auto;white-space:pre-wrap;font-size:13px;border:1px solid;border-radius:8px;padding:8px;touch-action:pan-y;user-select:text;-webkit-user-select:text"></div><p style="font-size:12px">만 14세 미만은 법정대리인의 동의가 필요합니다.</p><button style="width:100%;padding:10px">동의합니다</button></div>';
+ d.querySelector('div div').textContent=TERMS;document.body.appendChild(d);
+ ['touchstart','touchmove','pointerdown','wheel'].forEach(n=>d.addEventListener(n,e=>e.stopPropagation(),{passive:true}));
+ d.querySelector('button').onclick=()=>{agreeMem={v:TERMS_V,at:Date.now()};try{localStorage.setItem(KEY+'_agree',JSON.stringify(agreeMem))}catch(e){}d.remove();menuOpen=false;done()}}
 /* ---------- 회원가입 (nameTaken은 DB 연결 때 서버 조회로 교체) ---------- */
 const CREATOR='크로노스',isCreator=()=>P.nick===CREATOR,norm=s=>String(s).normalize('NFKC').replace(/\s/g,'').toLowerCase();
 function botNames(){try{return JSON.parse(localStorage.getItem(KEY+'_names'))||[]}catch(e){return[]}}
@@ -876,7 +888,7 @@ function askName(){menuOpen=true;$('#menu').classList.remove('open');$('#help').
  d.innerHTML='<div style="background:var(--panel);color:var(--ink);padding:20px;border-radius:12px;width:min(300px,85vw)"><h3 style="margin-top:0">회원가입</h3><input placeholder="닉네임 (2~10자)" maxlength="10" style="box-sizing:border-box;width:100%;padding:9px;font:inherit;user-select:text;-webkit-user-select:text"><p style="min-height:1.5em;margin:6px 0"></p><button style="width:100%">시작하기</button></div>';
  document.body.appendChild(d);const inp=d.querySelector('input'),msg=d.querySelector('p');
  const ok=()=>{const n=inp.value.trim();if(!/^[가-힣a-zA-Z0-9]{2,10}$/.test(n)){msg.textContent='한글·영문·숫자 2~10자로 입력해주세요.';return}if(['달빛냥이','gm','admin','system','시스템'].includes(n.toLowerCase())||/제작자|개발자|관리자|운영자|운영진/.test(n)||badWord(n)){msg.textContent='사용할 수 없는 이름입니다.';return}if(nameTaken(n)){msg.textContent='이미 있는 이름입니다.';return}if(STORE.remote&&inp.dataset.ok!==n){msg.textContent='확인 중...';STORE.remote.claim(n).then(()=>{inp.dataset.ok=n;ok()}).catch(()=>{msg.textContent='이미 있는 이름입니다.'});return}
-  P.nick=n;d.remove();menuOpen=false;save();say(n+'님, 환영합니다!'+(isCreator()?' (제작자)':''))};
+  P.nick=n;d.remove();menuOpen=false;save();sendAgree();say(n+'님, 환영합니다!'+(isCreator()?' (제작자)':''))};
  d.querySelector('button').onclick=ok;inp.onkeydown=e=>{e.stopPropagation();if(e.key==='Enter'&&!e.isComposing)ok()};inp.focus()}
 $('#menu').onchange=e=>{const fs=e.target.type==='file'?[...e.target.files]:[];if(!fs.length)return;Promise.all(fs.map(f=>f.text().then(t=>({n:f.name,t})))).then(a=>{ioMsg='';a.forEach(x=>loadData(x.t,x.n));sbar();save();show()})};
 
@@ -1600,7 +1612,7 @@ $('#menu').onclick=e=>{if(e.target.id==='menu'){toggle();return}
 $('#menu').oninput=e=>{if(e.target.dataset.a==='sens'){P.cfg.sens=+e.target.value;save()}};
 if(P.eq.w&&!P.inv[P.eq.w])P.eq.w=null;P.ac=P.ac||{};for(const k in P.ac)if(P.ac[k]&&!(P.inv[P.ac[k]]>0)){if(I[P.ac[k]])P.mmp-=I[P.ac[k]][8];P.ac[k]=null}
 say('크로노스 RPG 3D 시작! 마을 밖으로 나가 사냥을 시작하세요.');
-fixT();if(!P.nick)askName();sbar();requestAnimationFrame(loop);initFirebase();
+fixT();sbar();requestAnimationFrame(loop);{const go=()=>{if(!P.nick)askName();initFirebase()};getAgree()?go():askTerms(go)}
 
 })();
 </script>
