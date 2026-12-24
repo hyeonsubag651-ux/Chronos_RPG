@@ -875,8 +875,8 @@ let agreeMem=null;
 function sendAgree(){const a=getAgree()||agreeMem,R=STORE.remote;if(a&&R&&R.agree)R.agree(a).catch(e=>say('⚠️ 약관 동의 기록 저장 실패 ('+(e&&e.code||'?')+')'))}
 function askTerms(done){menuOpen=true;$('#menu').classList.remove('open');$('#help').style.opacity=0;
  const d=document.createElement('div');d.style.cssText='position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.85)';
- d.innerHTML='<div style="background:var(--panel);color:var(--ink);padding:16px;border-radius:12px;width:min(420px,90vw)"><h3 style="margin-top:0">이용약관 및 개인정보 처리방침</h3><div style="height:50vh;overflow:auto;white-space:pre-wrap;font-size:13px;border:1px solid;border-radius:8px;padding:8px;touch-action:pan-y;user-select:text;-webkit-user-select:text"></div><p style="font-size:12px">만 14세 미만은 법정대리인의 동의가 필요합니다.</p><button style="width:100%;padding:10px">동의합니다</button></div>';
- d.querySelector('div div').textContent=TERMS;document.body.appendChild(d);
+ d.innerHTML='<div style="background:var(--panel);color:var(--ink);padding:16px;border-radius:12px;width:min(420px,90vw);box-sizing:border-box;max-height:94vh;display:flex;flex-direction:column"><h3 style="margin-top:0">이용약관 및 개인정보 처리방침</h3><div class="tb" style="height:50vh;min-height:0;overflow:auto;white-space:pre-wrap;line-height:1.6;word-break:keep-all;overflow-wrap:anywhere;font-size:13px;border:1px solid;border-radius:8px;padding:8px;touch-action:pan-y;user-select:text;-webkit-user-select:text"></div><p style="font-size:12px">만 14세 미만은 법정대리인의 동의가 필요합니다.</p><button style="width:100%;padding:10px;flex-shrink:0">동의합니다</button></div>';
+ d.querySelector('.tb').textContent=TERMS;document.body.appendChild(d);
  ['touchstart','touchmove','pointerdown','wheel'].forEach(n=>d.addEventListener(n,e=>e.stopPropagation(),{passive:true}));
  d.querySelector('button').onclick=()=>{agreeMem={v:TERMS_V,at:Date.now()};try{localStorage.setItem(KEY+'_agree',JSON.stringify(agreeMem))}catch(e){}d.remove();menuOpen=false;done()}}
 /* ---------- 회원가입 (nameTaken은 DB 연결 때 서버 조회로 교체) ---------- */
