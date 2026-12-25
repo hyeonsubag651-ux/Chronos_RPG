@@ -215,7 +215,7 @@ async function initFirebase(){if(!FB_CONFIG)return;try{
  const s=await getDoc(doc(db,'players',uid));
  if(s.exists()){const r=JSON.parse(s.data().json);if((r.t||0)>(P.t||0)){P=Object.assign(def(),r);sbar();say('☁️ 서버 저장 데이터를 불러왔습니다.')}}
  else if(P.nick)STORE.push(P);
- STORE.remote.subChat();sendAgree();exStart({db,doc,getDoc,setDoc,deleteDoc,runTransaction,onSnapshot,collection,query,orderBy,limit,getDocs,uid,rt:{db:db2,uid:uid2}});netStart({db:db2,doc,setDoc,deleteDoc,collection,query,where,onSnapshot,getDocs,uid:uid2});say('☁️ 서버 연결됨')}catch(e){STORE.remote=null;say('서버 연결 실패 — 이 브라우저에만 저장됩니다.')}}
+ STORE.remote.subChat();sendAgree();exStart({db,doc,getDoc,setDoc,deleteDoc,runTransaction,onSnapshot,collection,query,orderBy,limit,getDocs,uid,rt:{db:db2,uid:uid2}});netStart({db:db2,doc,setDoc,deleteDoc,collection,query,where,onSnapshot,getDocs,uid:uid2});say('☁️ 서버 연결됨');let cb=false,ct=setInterval(async()=>{if(cb||!P.nick||!STORE.remote)return;cb=true;try{await STORE.remote.claim(P.nick);clearInterval(ct)}catch(e){if(e.message==='taken'){clearInterval(ct);say('⚠️ 이미 다른 사람이 쓰는 닉네임입니다. 닉네임을 변경해 주세요.')}}cb=false},5000)}catch(e){STORE.remote=null;say('서버 연결 실패 — 이 브라우저에만 저장됩니다.')}}
 
 /* ---------- 3D 월드 ---------- */
 const cv=$('#c'),MOB=/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)||matchMedia('(pointer:coarse)').matches,PRM=Math.min(devicePixelRatio,MOB?1.5:2),ren=new THREE.WebGLRenderer({canvas:cv,antialias:!MOB,powerPreference:'high-performance'});ren.setPixelRatio(PRM);
@@ -1005,7 +1005,9 @@ async function exAct(a,id){
   else if(a==='x_notice')await setDoc(doc(db,'meta','notice'),{text:v('xt').slice(0,100),maint:!!EX.maint,t:Date.now()});
   else if(a==='x_mon'||a==='x_moff')await setDoc(doc(db,'meta','notice'),{text:EX.text||'',maint:a==='x_mon',t:Date.now()});
   else if(a==='x_gift'||a==='x_takeall'){const g=Math.floor(+v('xg'));if(!(g>0))return;await setDoc(doc(db,'meta','gift'),{id:Date.now(),gold:a==='x_gift'?g:-g});EX.msg='처리 완료'}
-  else{const rk=+v('xr'),s=await getDoc(doc(db,'nicks',norm(v('xn'))));if(!s.exists())EX.msg='없는 닉네임';else{const to=s.data().uid;
+  else{const rk=+v('xr'),nm=norm(v('xn')),s=await getDoc(doc(db,'nicks',nm)),ids=s.exists()?[s.data().uid]:[];
+    if(!ids.length&&(a==='x_ban'||a==='x_unban')){const{collection,query,limit,getDocs}=EX.api;for(let i=0;i<SVL.length;i++)(await getDocs(query(collection(db,'ranks',String(i),'p'),limit(1000)))).forEach(d=>{if(norm(d.data().nick)===nm&&!ids.includes(d.id))ids.push(d.id)})}
+    if(!ids.length)EX.msg='없는 닉네임';else for(const to of ids){
     if(a==='x_ban')await setDoc(doc(db,'bans',to),{t:Date.now()});else if(a==='x_unban')await deleteDoc(doc(db,'bans',to));else if(rk)await setDoc(doc(db,'staff',to),{r:rk});else await deleteDoc(doc(db,'staff',to));EX.msg='처리 완료'}}
  }catch(e){EX.msg='권한이 없거나 실패';say('요청 실패 — 권한/규칙 확인')}
  re()}
@@ -1100,7 +1102,7 @@ setInterval(()=>{let d=$('#jail');if(!jailed()||arr){d?.remove();return}
 const MO={log:[],msg:''},gid=()=>'g_'+P.guild;
 const yb=(a,t,i='')=>'<button data-a="y_'+a+'" data-i="'+i+'">'+t+'</button>';
 function moreHtml(){let h='<p>'+MO.msg+'</p><h3>✏️ 닉네임 변경</h3><p><small>한 달에 2번까지, 2~8자(한글·영문·숫자·_)</small></p>'+inp('yk','새 닉네임')+yb('nick')+'<h3>🏰 길드'+(P.guild?' ['+esc(P.guild)+']':'')+'</h3>';
- h+=P.guild?inp('yc','길드 채팅')+yb('say','전송')+yb('load','새로고침')+yb('leave','탈퇴')+MO.log.map(c=>'<div><b>'+esc(c.nick)+'</b> '+esc(c.text)+'</div>').join(''):inp('yg','길드 이름 (2~10자)')+yb('join','만들기/가입');
+ h+=P.guild?inp('yc','길드 채팅')+yb('say','전송')+yb('load','새로고침')+yb('leave','탈퇴')+MO.log.map(c=>'<div><b>'+esc(badWord(c.nick)?'***':c.nick)+'</b> '+esc(badWord(c.text)?'(가려진 메시지)':c.text)+'</div>').join(''):inp('yg','길드 이름 (2~10자)')+yb('join','만들기/가입');
  h+='<h3>🎁 보내기</h3>'+inp('yn','받는 사람 닉네임')+'<select id="yi" style="width:100%;font:inherit"><option value="$">골드</option>'+Object.keys(P.inv).filter(k=>P.inv[k]>0&&P.eq.w!==k&&P.eq.r!==k).map(k=>'<option value="'+esc(k)+'">'+nm(k)+' ×'+P.inv[k]+'</option>').join('')+'</select>'+inp('yq','수량')+yb('send','보내기');
  h+='<h3>📦 받을 것</h3>'+(MP.mail.filter(m=>m.item).map(m=>row(esc(m.from)+': '+esc(m.text),yb('take','받기',m.id))).join('')||'<p>없음</p>');
  h+='<h3>🎲 카지노</h3>'+inp('yb','배팅 골드')+yb('odd','홀짝')+yb('slot','슬롯');return h}
@@ -1114,7 +1116,7 @@ async function moreAct(a,id){const v=k=>($('#'+k)?.value||'').trim(),num=k=>Math
    else{try{await STORE.remote.claim(n);P.nc=[...log,Date.now()];P.nick=n;save();MO.msg='✅ 닉네임이 변경되었습니다'}catch(e){MO.msg=e.message==='taken'?'이미 있는 닉네임':'변경 실패: '+(e.code||e.message)}}}
   else if(!A)MO.msg='서버 연결 안 됨';
   else{const{db,doc,getDoc,setDoc,deleteDoc,collection,query,orderBy,limit,getDocs,uid}=A;
-   if(a==='y_say'||a==='y_load'){const t=v('yc').slice(0,100);if(a==='y_say'&&t)await setDoc(doc(db,'chat',gid(),'m',uid+'_'+Date.now()),{uid,nick:P.nick,text:t,t:Date.now()});MO.log=(await getDocs(query(collection(db,'chat',gid(),'m'),orderBy('t','desc'),limit(20)))).docs.map(d=>d.data()).reverse()}
+   if(a==='y_say'||a==='y_load'){const t=v('yc').slice(0,100);if(a==='y_say'&&t&&!badWord(t))await setDoc(doc(db,'chat',gid(),'m',uid+'_'+Date.now()),{uid,nick:P.nick,text:t,t:Date.now()});MO.log=(await getDocs(query(collection(db,'chat',gid(),'m'),orderBy('t','desc'),limit(20)))).docs.map(d=>d.data()).reverse()}
    else if(a==='y_send'){const k=v('yi'),q=num('yq'),s=await getDoc(doc(db,'nicks',norm(v('yn')))),have=()=>k==='$'?P.gold:P.inv[k]||0,add=n=>{if(k==='$')P.gold+=n;else addItem(k,n)};
     if(!s.exists()||s.data().uid===uid)MO.msg='받는 사람 확인';else if(q<1||q>have())MO.msg='수량 확인';else{add(-q);try{await setDoc(doc(db,'mail',uid+'_'+Date.now()),{to:s.data().uid,fromUid:uid,from:P.nick,text:(k==='$'?'골드':nm(k))+' ×'+q,item:k,n:q,t:Date.now()});MO.msg='보냈습니다.';save()}catch(e){add(q);throw e}}}
    else if(a==='y_take'){const m=MP.mail.find(x=>x.id===id);if(m){MP.mail=MP.mail.filter(x=>x!==m);await deleteDoc(doc(db,'mail',id));if(m.n>0){if(m.item==='$')P.gold+=m.n;else addItem(m.item,m.n);save();MO.msg='받았습니다.'}}}}
@@ -1138,7 +1140,7 @@ function promoHtml(){let h='<h3>🔨 장비 승급 (최대 5단계)</h3>';
   if(n>=5)return h+=row(nm(id),'【승급 5】 MAX');const g=pgr(id),amt=Math.min(5e4,g[2]*(n+1));
   h+=row(nm(id)+(n?' 【승급 '+n+'】':'')+'<br><small>+'+F(Math.max(g[4],Math.floor(I[id][4]*g[3])))+' / 단계 · 재료 '+g[1].map(m=>PM[m]+' '+F(P.inv[PM[m]]||0)+'/'+F(amt)).join(', ')+'</small>',zb('promo',k))});return h}
 function partyHtml(){let h='<p>'+PT.msg+'</p><h3>👥 파티'+(P.party?' ['+esc(P.party)+']':'')+'</h3>';
- h+=P.party?'<p>접속 파티원: '+(mates().map(o=>esc(o.nick)).join(', ')||'없음')+'<br><small>근처 파티원 1명당 경험치 +10%</small></p>'+inp('zc','파티 채팅')+zb('say','전송·새로고침')+zb('leave','탈퇴')+PT.log.map(c=>'<div><b>'+esc(c.nick)+'</b> '+esc(c.text)+'</div>').join(''):inp('zp','파티 코드 (친구와 같게)')+zb('join','참가');
+ h+=P.party?'<p>접속 파티원: '+(mates().map(o=>esc(o.nick)).join(', ')||'없음')+'<br><small>근처 파티원 1명당 경험치 +10%</small></p>'+inp('zc','파티 채팅')+zb('say','전송·새로고침')+zb('leave','탈퇴')+PT.log.map(c=>'<div><b>'+esc(badWord(c.nick)?'***':c.nick)+'</b> '+esc(badWord(c.text)?'(가려진 메시지)':c.text)+'</div>').join(''):inp('zp','파티 코드 (친구와 같게)')+zb('join','참가');
  h+='<h3>🐉 레이드 (2명 이상)</h3><p>'+PT.raid+'</p>'+RD.map((r,i)=>row(r[0]+'<br><small>Lv.'+r[1]+' HP '+F(r[2])+'</small>',zb('raid','공격',i))).join('');
  h+='<h3>💸 대출</h3>'+row('빚 (하루 이자 5%)',F(debt())+'G')+row('한도',F(P.lv*1000)+'G')+inp('zl','금액')+zb('loan','대출')+zb('pay','상환');
  h+=promoHtml();
@@ -1152,7 +1154,7 @@ async function partyAct(a,id){const v=k=>($('#'+k)?.value||'').trim(),A=EX.api;P
   else if(a==='z_pay'){const d=debt();if(!d)PT.msg='빚이 없습니다';else if(P.gold<d)PT.msg='골드 부족';else{P.gold-=d;P.loan=null;save()}}
   else if(!A)PT.msg='서버 연결 안 됨';
   else{const{db,doc,setDoc,collection,query,orderBy,limit,getDocs,uid}=A,add=(room,o)=>setDoc(doc(db,'chat',room,'m',uid+'_'+Date.now()),{uid,nick:P.nick,t:Date.now(),...o}),get=async(room,n)=>(await getDocs(query(collection(db,'chat',room,'m'),orderBy('t','desc'),limit(n)))).docs.map(d=>d.data());
-   if(a==='z_say'){const t=v('zc').slice(0,100);if(t)await add('p_'+P.party,{text:t});PT.log=(await get('p_'+P.party,20)).reverse()}
+   if(a==='z_say'){const t=v('zc').slice(0,100);if(t&&!badWord(t))await add('p_'+P.party,{text:t});PT.log=(await get('p_'+P.party,20)).reverse()}
    else if(a==='z_raid'){const r=RD[+id];if(!mates().length)PT.msg='접속한 파티원이 필요합니다';else if(P.lv<r[1])PT.msg='레벨 부족';else if(Date.now()<(P.raidAt||0))PT.msg='클리어 후 5분 대기';else if(Date.now()>PT.cd){PT.cd=Date.now()+3000;const room='r_'+P.party;
      await add(room,{text:'raid',boss:+id,dmg:Math.max(1,Math.round(atk()*(.8+Math.random()*.4)))});const sum=(await get(room,100)).filter(x=>x.boss===+id&&x.t>Date.now()-3e5).reduce((n,x)=>n+x.dmg,0);
      if(sum>=r[2]){P.raidAt=Date.now()+3e5;P.exp+=r[4];P.gold+=r[5];levelUp();PT.raid='🎉 '+r[0]+' 클리어! EXP +'+F(r[4])+', '+F(r[5])+'G';save()}else{PT.raid=r[0]+' 남은 HP '+F(r[2]-sum);if(!P.god)P.hp-=Math.max(1,r[3]-dfn());if(P.hp<=0)die()}}}
@@ -1161,7 +1163,11 @@ async function partyAct(a,id){const v=k=>($('#'+k)?.value||'').trim(),A=EX.api;P
  }catch(e){PT.msg='실패: '+(e.code||e.message)}
  if(menuOpen&&tab==='pt')show()}
 
-const BW=["ㅅㅂ","시발","씨발","현7ㅓ","현거","현질","현질거래","애미","느그","느금마","게임개같","게임벌레","게임좆","좆","병신","ㅂㅅ","지랄","ㅈㄹ","개새끼","섹스","강간","성폭행","집주소","어디살","어디사니","어디사냐","현실에서만날","현실에서보자","같이잘래","겉이잘래","모텔","전화번호","카톡아이디","사진보내","어느학교","번호줘","중국만세","대일본만세","나치만세","대일본제국찬양","일본제국만세","히틀러","한국좆","김치중국꺼","김치중국거"],BWL=/(^|\s)라인(?!업)/,BWR=[/어디삼(?!겹|거리|성|계)/,/만나자(?!마자)/],BWX=/(^|\s)(자지|보지)(?!\s*(마|말|않|못))($|[\s?!.~ㅋㅎ]|를|가|는|도)/,BW2=["자살","자해"],badWord=t=>{const r=String(t).toLowerCase().replace(/[\u200b-\u200d\ufeff]+/g,''),n=r.replace(/\s+/g,'');return BW.some(x=>n.includes(x))||BW2.some(x=>r.includes(x))||BWR.some(x=>x.test(n))||BWX.test(r)||BWL.test(r)};
+const BW=["ㅅㅂ","시발","씨발","현7ㅓ","현거","현질","현질거래","애미","느그","느금마","게임개같","게임벌레","게임좆","좆","병신","ㅂㅅ","지랄","ㅈㄹ","개새끼","섹스","강간","성폭행","집주소","어디살","어디사니","어디사냐","현실에서만날","현실에서보자","같이잘래","겉이잘래","모텔","전화번호","카톡아이디","사진보내","어느학교","번호줘","중국만세","대일본만세","나치만세","대일본제국찬양","일본제국만세","히틀러","한국좆","김치중국꺼","김치중국거"],BWL=/(^|\s)라인(?!업)/,BWR=[/어디삼(?!겹|거리|성|계)/,/만나자(?!마자)/],BWX=/(^|\s)(자지|보지)(?!\s*(마|말|않|못))($|[\s?!.~ㅋㅎ]|를|가|는|도)/,BW2=["자살","자해"],BW3=['씨바','씨빨','슈발','ㅆㅂ','ㅄ','빙시','섹슈','씨바꺼'],BWY=/야스(?!오|쿠|퍼)/,BW4=['섹','쎅','성관계','성행위','야동','포르노','딜도','콘돔','오르가즘','창녀','걸레년','개년','썅','씹','존나','ㅈㄴ','ㅁㅊ','미친놈','미친년','또라이','엠창','보짓','자짓','잠지','변태','닥쳐'],BW5=[/성기(?!사)/,/자위(?!대)/,/새끼(?!손|발|고양|강아지|줄)/],
+EN=/fu+c+k|fuk|motherf|bi+tch|shi+t|asshole|bastard|cunt|porn|pussy|nigg(er|a)|faggot|whore|blowjob|penis|vagina|pendejo|mierda|putain|scheisse/,ENW=/(^|[^a-z])(sex|sexy|dick|cock|cum|slut|rape|fag|ass|puta|wtf|stfu)($|[^a-z])/,
+INTL=/くそ|死ね|ちんこ|まんこ|セックス|操你|肏|傻逼|他妈的|做爱|сука|бля|хуй|пизд/,LEET={'0':'o','1':'i','3':'e','4':'a','5':'s','@':'a','$':'s'},
+badWord=t=>{const r=String(t).normalize('NFKC').toLowerCase().replace(/[\u200b-\u200d\ufeff]+/g,''),p=r.replace(/[^\p{L}\p{N}\s]+/gu,''),n=p.replace(/\s+/g,''),k=p.replace(/(?<=[가-힣])\d+(?=[가-힣])/g,''),e=r.replace(/[013 45@$]/g,c=>LEET[c]||c).replace(/(?<=[a-z])[._\-*]+(?=[a-z])/g,'');
+return BW.some(x=>n.includes(x)||k.replace(/\s+/g,'').includes(x))||BW2.some(x=>r.includes(x))||[...BW3,...BW4].some(x=>k.includes(x))||BW5.some(x=>x.test(k))||BWY.test(k)||EN.test(e)||ENW.test(e)||INTL.test(n)||BWR.some(x=>x.test(n))||BWX.test(k)||BWL.test(r)};
 /* ---------- 마왕 침공전 · 왕국 재건 (서버 전체) ---------- */
 const WS={msg:'',inv:null,reb:null},RBS=[['🚪 성문 복구',3000],['🏪 시장 재건',15000],['⛪ 신전 복원',50000],['🏰 왕성 재건',150000]],wb=(a,t)=>'<button data-a="w_'+a+'">'+t+'</button>';
 function invHtml(){let h='<p>'+WS.msg+'</p><h3>👑 마왕 침공전 (서버 전체 레이드)</h3>',r=WS.inv;
@@ -1501,7 +1507,7 @@ $('#mbtn').onclick=()=>toggle('st');$('#shopBtn').onclick=openShop;
 const row=(a,b)=>'<div class="row"><span>'+a+'</span><span>'+b+'</span></div>';
 const onDot=id=>{const on=!full&&(id===STORE.remote?.uid||others.has(id)||[...others.values()].some(o=>o.mu&&o.mu===id));return '<span title="'+(on?'접속 중':'미접속')+'" style="display:inline-block;width:9px;height:9px;margin-left:6px;border-radius:50%;background:'+(on?'#3ddc5a;box-shadow:0 0 6px #3ddc5a':'#777')+'"></span>'};
 const mpRankH=()=>MP.rank.length?MP.rank.map((r,k)=>row((k+1)+'위 '+esc(r.nick)+onDot(r.id),'Lv.'+F(r.lv))).join(''):'<p>아직 기록이 없습니다.</p>';
-const mpChatH=()=>visChat().length?visChat().map(c=>'<div><b>'+esc(c.nick)+'</b> '+esc(c.text)+'</div>').join(''):'<p>아직 대화가 없습니다.</p>';
+const mpChatH=()=>visChat().length?visChat().map(c=>'<div><b>'+esc(badWord(c.nick)?'***':c.nick)+'</b> '+esc(badWord(c.text)?'(가려진 메시지)':c.text)+'</div>').join(''):'<p>아직 대화가 없습니다.</p>';
 const mpMailH=()=>MP.mail.length?MP.mail.map(m=>'<div class="row"><span><b>'+esc(m.from)+'</b><br>'+esc(m.text)+'</span><button data-a="maildel" data-i="'+esc(m.id)+'">삭제</button></div>').join(''):'<p>우편이 없습니다.</p>';
 /* ---------- 화면 채팅창 ---------- */
 /* ---------- 채팅 신고·차단 ---------- */
@@ -1521,7 +1527,7 @@ document.addEventListener('click',e=>{
  chPanel(c.nick+': '+c.text,[['신고',()=>chReport(c)],['차단',()=>blkSave(blkList().concat({uid:c.uid,nick:c.nick}))]])},true);
 function chatRender(){const m=$('#chM');if(!m)return;const n=$('#chN');if(n)n.textContent='💬 '+(P.sv||'크로노스');
  const near=m.scrollHeight-m.scrollTop-m.clientHeight<40;
- m.innerHTML=!STORE.remote?'<div><i>서버에 연결되어 있지 않습니다.</i></div>':visChat().length?visChat().map((c,i)=>'<div data-i="'+i+'"'+(c.nick===P.nick?' class="me"':'')+'><b>'+esc(c.nick)+'</b> '+esc(c.text)+'</div>').join(''):'<div><i>아직 대화가 없습니다.</i></div>';
+ m.innerHTML=!STORE.remote?'<div><i>서버에 연결되어 있지 않습니다.</i></div>':visChat().length?visChat().map((c,i)=>'<div data-i="'+i+'"'+(c.nick===P.nick?' class="me"':'')+'><b>'+esc(badWord(c.nick)?'***':c.nick)+'</b> '+esc(badWord(c.text)?'(가려진 메시지)':c.text)+'</div>').join(''):'<div><i>아직 대화가 없습니다.</i></div>';
  if(near)m.scrollTop=m.scrollHeight}
 function chatSendUI(){const i=$('#chIn'),v=i.value.trim();if(!v)return;
  if(!STORE.remote){say('서버에 연결되어 있지 않습니다.');return}
@@ -1612,7 +1618,8 @@ $('#menu').onclick=e=>{if(e.target.id==='menu'){toggle();return}
 $('#menu').oninput=e=>{if(e.target.dataset.a==='sens'){P.cfg.sens=+e.target.value;save()}};
 if(P.eq.w&&!P.inv[P.eq.w])P.eq.w=null;P.ac=P.ac||{};for(const k in P.ac)if(P.ac[k]&&!(P.inv[P.ac[k]]>0)){if(I[P.ac[k]])P.mmp-=I[P.ac[k]][8];P.ac[k]=null}
 say('크로노스 RPG 3D 시작! 마을 밖으로 나가 사냥을 시작하세요.');
-fixT();sbar();requestAnimationFrame(loop);{const go=()=>{if(!P.nick)askName();initFirebase()};getAgree()?go():askTerms(go)}
+fixT();sbar();requestAnimationFrame(loop);{const go=async()=>{menuOpen=true;const l=document.createElement('div');l.setAttribute('role','status');l.style.cssText='position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;gap:14px;align-items:center;justify-content:center;background:#0d1a24;color:#efe6d2';l.innerHTML='<div style="width:42px;height:42px;border:4px solid #2e4350;border-top-color:#e8a33d;border-radius:50%"></div><div>서버에 연결하는 중...</div>';document.body.appendChild(l);if(l.firstChild.animate)l.firstChild.animate([{transform:'rotate(0deg)'},{transform:'rotate(360deg)'}],{duration:900,iterations:Infinity});
+let tm;await Promise.race([initFirebase(),new Promise(r=>tm=setTimeout(()=>{say('서버 연결이 늦어지고 있어요. 먼저 시작합니다.');r()},15000))]);clearTimeout(tm);l.remove();menuOpen=false;if(P.nick&&badWord(P.nick)){P.nick='';say('사용할 수 없는 닉네임입니다. 새 닉네임을 정해 주세요.')}if(!P.nick)askName()};getAgree()?go():askTerms(go)}
 
 })();
 </script>
